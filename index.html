@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Wind Pusher 3D v1.0 – All Round</title>
+<meta name="claude:search" content="Interactive 3D wind tunnel for buildings. Shows air moving live over and around buildings you draw, with an orbiting camera, movable slices, 3D particles, streamlines and pressure coloured on the faces. Buildings can have pitched, hipped, barrel or domed roofs, open canopies and mesh fences. Gives wind loads in kN, compares them with a baseline or the Eurocode, sweeps wind direction, and maps wind at street level. Dark neon violet engineering tool, a small CFD app, the 3D version of Wind Pusher.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* The Wind Pusher look, taken over from the 2D app */
+:root{--neon2:#0891b2;--neon3:#c026d3;--glow:rgba(138,43,226,.30);--bg:#f0eafc;--panel:#fcfaff;--ink:#1a1033;--mut:#68589a;--line:#d5c4f6;--mem:#2a1b52;--acc:#8a2be2;--grid:#dfd2fa;--bad:#c81e3a;--ok:#0a7d50;--sh:0 12px 30px -14px rgba(90,20,160,.5),0 0 0 1px rgba(138,43,226,.10);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--neon2:#19f0ff;--neon3:#ff2bd6;--glow:rgba(180,76,255,.5);--bg:#09050f;--panel:#110a20;--ink:#ece6ff;--mut:#9d90c9;--line:#2c1e52;--mem:#e9e0ff;--acc:#b44cff;--grid:#180f2c;--bad:#ff5c74;--ok:#12d98a;--sh:0 16px 44px -14px rgba(0,0,0,.85),0 0 0 1px rgba(180,76,255,.24);color-scheme:dark}}
+:root[data-theme="dark"]{--neon2:#19f0ff;--neon3:#ff2bd6;--glow:rgba(180,76,255,.5);--bg:#09050f;--panel:#110a20;--ink:#ece6ff;--mut:#9d90c9;--line:#2c1e52;--mem:#e9e0ff;--acc:#b44cff;--grid:#180f2c;--bad:#ff5c74;--ok:#12d98a;--sh:0 16px 44px -14px rgba(0,0,0,.85),0 0 0 1px rgba(180,76,255,.24);color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+button,select,input{font:inherit;color:var(--ink)}
+button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-weight:500;background:color-mix(in srgb,var(--acc) 5%,var(--panel));border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--neon2);background:color-mix(in srgb,var(--neon2) 9%,var(--panel));box-shadow:0 0 14px -4px var(--neon2)}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--neon2);outline-offset:1px}
+button.on{background:linear-gradient(135deg,var(--acc),var(--neon3));border-color:transparent;color:#fff}
+svg.i{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+select,input[type=number]{background:color-mix(in srgb,var(--acc) 5%,var(--bg));border:1px solid color-mix(in srgb,var(--acc) 30%,var(--line));border-radius:8px;padding:5px 8px;width:100%;min-width:0}
+select option{background:var(--panel)}
+input[type=range]{accent-color:var(--neon3);width:100%;min-width:0;margin:0}input[type=checkbox]{accent-color:var(--acc)}
+label{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+#top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:6px 12px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 30%,var(--panel)),var(--panel) 48%,color-mix(in srgb,var(--neon3) 18%,var(--panel)));border-bottom:1px solid color-mix(in srgb,var(--acc) 65%,var(--line));box-shadow:0 1px 22px -6px var(--glow)}
+#top a,#theme{display:inline-flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0;border-radius:8px;border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));color:var(--ink);background:none}
+#top h1{margin:0 4px 0 6px;font-size:12.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}#top small{color:var(--mut);margin-right:10px}
+#top button:not(#theme){background:none;border-color:transparent;color:var(--mut);font-weight:600}#top button:hover{color:var(--ink);border-color:var(--neon2)!important}#theme{margin-left:auto}
+#tools{width:clamp(220px,20vw,270px);overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 8%,var(--panel)),var(--panel) 40%);border-right:1px solid color-mix(in srgb,var(--acc) 40%,var(--line))}
+#tools h2{display:flex;align-items:center;gap:8px;margin:8px 2px 0;font-size:10.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:color-mix(in srgb,var(--neon2) 70%,var(--ink))}
+#tools h2::before{content:"";width:14px;height:2px;background:linear-gradient(90deg,var(--neon3),var(--neon2))}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 78px 26px;gap:6px;align-items:center}.row i{font-style:normal;color:var(--mut)}
+.note{margin:0;color:var(--mut);font-size:12px}
+main{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+#wrap{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg)}
+#wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#ui{touch-action:none;cursor:grab}
+#ctb{position:absolute;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:18px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:var(--sh);max-width:calc(100% - 24px)}
+#ctb button{background:none;border-color:transparent;border-radius:999px;font-weight:600;padding:4px 11px}#ctb button.on{background:linear-gradient(135deg,var(--acc),var(--neon3))}
+#dock,#insp{flex:1;min-height:0;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+#dock details{flex:none;pointer-events:auto;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:10px;font-size:12.5px}#dock .in{padding:0 12px 12px}#dock summary{cursor:pointer;padding:7px 12px;font-weight:600}
+.tb table{width:100%;border-collapse:collapse;margin:2px 0 8px;font-variant-numeric:tabular-nums}.tb th{font-weight:500;color:var(--mut);font-size:11.5px;vertical-align:bottom}.tb th,.tb td{padding:3px 0 3px 6px;text-align:right;border-bottom:1px solid var(--line)}.tb th:first-child,.tb td:first-child{text-align:left;padding-left:0}.tb small{color:var(--mut);margin-left:5px}.tb td:nth-child(2) small{display:block}.tb h3{margin:10px 0 2px;font-size:12.5px}.tb .note{margin:0 0 8px}.tb .same{color:var(--mut)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.two button{justify-content:flex-start;padding:5px 8px}#dock .two button{justify-content:center}kbd{margin-left:auto;font:600 10px/1 system-ui;opacity:.65}.col{flex-direction:column;align-items:stretch;gap:3px}
+body[data-view=S] .P,body[data-view=P] .S{display:none}
+#term{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);pointer-events:none;padding:0 20px 14px;min-width:min(390px,calc(100% - 24px));font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;color:#19f0ff;background:repeating-linear-gradient(0deg,rgba(9,5,15,.82) 0 2px,rgba(25,240,255,.05) 2px 3px),rgba(9,5,15,.55);border:1px solid #19f0ff;box-shadow:0 0 0 3px rgba(9,5,15,.5),0 0 34px -4px #ff2bd6,inset 0 0 26px -10px #19f0ff;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+#term .th{margin:0 -20px 10px;padding:4px 20px;font-size:11px;letter-spacing:.08em;color:#ff8be9;border-bottom:1px solid rgba(25,240,255,.4)}#term p{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em;white-space:nowrap;text-shadow:-1.5px 0 #ff2bd6,1.5px 0 rgba(25,240,255,.6),0 0 16px #19f0ff}#term .gt{color:#ff2bd6}#term i{font-style:normal;margin-left:3px}#term pre{margin:8px 0 2px;font:inherit;font-size:14px;color:#ff8be9}#term small{font-size:12px;color:#b9f7ff}
+#term .blink{animation:fl 1s steps(1) infinite}@keyframes fl{0%{opacity:1}62%{opacity:.12}}@media(prefers-reduced-motion:reduce){#term .blink{animation:none}}
+#info summary{cursor:pointer;padding:7px 12px;font-weight:600}#info dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;margin:0;padding:0 12px 10px}#info dt{color:var(--mut)}#info dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#bar{height:4px;margin:0 12px 8px;border-radius:2px;background:var(--line);overflow:hidden}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),var(--neon3))}
+#leg{position:absolute;touch-action:none;user-select:none;padding:7px 11px;border-radius:10px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));font-size:12px;box-shadow:var(--sh)}
+#chip,#toast{position:absolute;pointer-events:none;padding:4px 10px;border-radius:10px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 60%,var(--line));font-size:12px;white-space:nowrap;box-shadow:var(--sh)}#chip b{color:var(--ink)}#chip{color:var(--mut)}
+#toast{left:50%;bottom:14px;transform:translateX(-50%);white-space:normal;width:max-content;max-width:min(460px,calc(100% - 24px));padding:8px 14px}
+#bot{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 14px;background:linear-gradient(0deg,color-mix(in srgb,var(--acc) 10%,var(--panel)),var(--panel));border-top:1px solid color-mix(in srgb,var(--acc) 45%,var(--line))}
+#bot select{width:auto}
+dialog{color:var(--ink);background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));border-radius:14px;padding:18px 20px;width:min(680px,calc(100% - 24px));max-height:88vh;overflow:auto;box-shadow:var(--sh);font-size:14px}dialog::backdrop{background:rgba(5,2,13,.6)}
+dialog h3{margin:0 0 8px;font-size:17px}dialog h4{margin:14px 0 4px;font-size:14px}dialog p,dialog ul{margin:6px 0;max-width:66ch}dialog ul{padding-left:20px}dialog form{text-align:right;margin-top:14px}
+dialog table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}dialog td,dialog th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}dialog td.n{text-align:right;font-variant-numeric:tabular-nums}.ok,.bad{white-space:nowrap}.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}
+dialog svg{display:block;width:100%;height:auto;max-width:520px}
+#dock .in{display:flex;flex-direction:column;gap:8px}#dock .in>.note{margin:0}#dock canvas{position:static;width:100%;display:block}#pc1{height:96px}#pc2{height:84px}#dock .row span{white-space:normal}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.tb svg{display:block;width:100%;height:auto;margin:8px 0}.tb .scr{max-height:230px;overflow:auto}#tools[inert]{opacity:.45}#undo,#redo{padding:4px 9px;font-size:16px;line-height:1}button:disabled{opacity:.4;pointer-events:none}
+textarea,dialog input:not([type]){width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:8px;font:13px ui-monospace,monospace}dialog input:not([type]){font:inherit}.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:8px 22px;margin:10px 0}.form .row{grid-template-columns:minmax(0,1fr) 88px 34px}.form .row.w{grid-template-columns:auto minmax(0,1fr)}.form .row span{white-space:normal}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.gal button{flex-direction:column;white-space:normal;padding:8px;font-size:13px}.gal svg{width:100%}.gd li{margin:6px 0}
+/* phones: the picture first, then the panels and tools, on one scrolling page */
+@media(max-width:760px){html,body{height:auto}body{display:flex;flex-direction:column}#tools{width:auto;order:3;border-right:0}#wrap{flex:none;height:56vh;min-height:340px}#bot{order:2}#side{order:2;width:auto!important;border-left:0;border-top:1px solid var(--line)}#dock,#insp{overflow:visible}#sX{display:none}#top small,kbd{display:none}#ctb button{padding:4px 8px}#term p{font-size:17px}#term{top:48%}.gal{grid-template-columns:1fr 1fr}}
+/* v1.1: pop-up, wide dialogs, demonstrations, gallery text */
+#tools .two button{padding:5px 6px;gap:4px;font-size:12.5px;min-width:0;overflow:hidden}#tools .two svg.i{width:15px;height:15px;flex:none}
+#pop{position:absolute;z-index:5;width:262px;max-width:calc(100% - 16px);max-height:calc(100% - 70px);overflow:auto;padding:10px 12px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:var(--sh);font-size:12.5px;display:flex;flex-direction:column;gap:7px}
+#pop h4{margin:0;font-size:13px}#pop .x{position:absolute;right:6px;top:6px;padding:1px 7px;border-color:transparent;background:none}#pop .r{display:flex;gap:5px;align-items:center}#pop .r>span{flex:1;color:var(--mut)}#pop .r button{padding:2px 8px}#pop .r input[type=range]{width:120px}#pop .r select{width:auto;padding:3px 6px}#pop input[type=text]{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 7px}#pop input[type=color]{width:34px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}#pop textarea{resize:vertical;font:inherit;padding:6px}#pop table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#pop td{padding:2px 0}#pop td:last-child:not([colspan]){text-align:right}#pop td:first-child{color:var(--mut)}#pop .two button{justify-content:center;white-space:normal}
+dialog.wide{width:min(900px,calc(100% - 24px))}dialog h5{margin:14px 0 6px;font-size:13px;color:color-mix(in srgb,var(--neon2) 70%,var(--ink))}dialog a{color:color-mix(in srgb,var(--neon2) 75%,var(--ink))}dialog.wide td{vertical-align:top}
+.gal{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}.gal button{justify-content:flex-start;align-items:stretch;text-align:left;gap:3px}.gal b{font-weight:600}.gal span{font-weight:400;color:var(--mut);font-size:12px}
+#ui:focus-visible{outline:1px solid color-mix(in srgb,var(--neon2) 60%,transparent);outline-offset:-1px}.lb label{display:flex}
+#pdBox{display:flex;flex-direction:column;gap:7px}#pdBox .three button{padding:5px 2px}
+#porK{margin:0}#gro{font-variant-numeric:tabular-nums;min-width:66px;display:inline-block}#tools label[hidden]{display:none}
+
+.vd{border-left:3px solid var(--neon2);padding:6px 10px;background:color-mix(in srgb,var(--neon2) 9%,transparent)}.vd.warn{border-color:var(--neon3);background:color-mix(in srgb,var(--neon3) 10%,transparent)}#tools textarea{width:100%;font:12px/1.4 ui-monospace,monospace}#mc{width:100%}[hidden]{display:none!important}
+
+/* v1.4.2: folding sections, side panel, inspector, bottom bar menus, tooltips */
+.sec{border-top:1px solid color-mix(in srgb,var(--acc) 22%,var(--line));flex:none}.sec summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:9px 2px 7px;font-size:10.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:color-mix(in srgb,var(--neon2) 70%,var(--ink));list-style:none}.sec summary::-webkit-details-marker{display:none}.sec summary::after{content:"▸";margin-left:auto;font-size:11px;color:var(--mut)}.sec[open] summary::after{content:"▾"}.sec summary em{font-style:normal;letter-spacing:0;text-transform:none;font-size:11px;color:var(--neon3)}.sec summary em:empty{display:none}.sec summary:hover{color:var(--ink)}
+.sb{display:flex;flex-direction:column;gap:7px;padding-bottom:8px}#mBox{display:flex;flex-direction:column;gap:7px}
+#side{width:clamp(300px,25vw,352px);min-height:0;display:flex;flex-direction:column;background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 8%,var(--panel)),var(--panel) 40%);border-left:1px solid color-mix(in srgb,var(--acc) 40%,var(--line))}
+#sideH{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}#sideH .seg{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:4px}#sideH .seg button{font-weight:600}#sideH kbd{margin-left:4px}#sX{padding:4px 9px;border-color:transparent;background:none;font-size:15px}
+#edge{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:4;display:flex;flex-direction:column;gap:6px}#edge button{writing-mode:vertical-rl;padding:12px 5px;border-radius:10px 0 0 10px;border-right:0;background:var(--panel);border-color:color-mix(in srgb,var(--acc) 60%,var(--line));font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;box-shadow:var(--sh)}#edge button:hover{background:color-mix(in srgb,var(--neon2) 14%,var(--panel))}#edge span{writing-mode:horizontal-tb;color:var(--neon2)}
+#dock details{overflow:hidden}#dock summary .tp{float:right}
+.tp{width:18px;height:18px;padding:0;border-radius:50%;font-size:11px;font-weight:700;line-height:1;color:var(--mut);vertical-align:middle;flex:none}.tp:hover,.tp:focus-visible{color:var(--ink)}.tu{border-bottom:1px dotted var(--mut);cursor:help}
+#tt{position:fixed;z-index:60;width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--neon2) 55%,var(--line));box-shadow:var(--sh);font-size:12.5px;line-height:1.5}#tt h4{margin:0 0 4px;font-size:13.5px}#tt p{margin:0 0 7px}#tt p:last-child{margin:0}#tt p b{display:block;font-size:11.5px;color:color-mix(in srgb,var(--neon2) 72%,var(--ink))}
+#insp{font-size:12.5px}#insp h3{margin:0;font-size:14px;display:flex;align-items:center;gap:8px}#insp h3 .tp{margin-left:auto}#insp h4{margin:6px 0 0;font-size:12px;display:flex;align-items:center;gap:6px;color:color-mix(in srgb,var(--neon2) 70%,var(--ink))}#insp svg{display:block;width:100%;height:auto;flex:none;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--acc) 5%,var(--bg));font:600 11px system-ui,sans-serif;fill:var(--mut)}#insp svg .s{fill:var(--neon3);font-weight:800;font-size:12px}#insp svg.ch{font-weight:500}#insp .hit{cursor:pointer;pointer-events:stroke}#insp .hit:hover{stroke:color-mix(in srgb,var(--neon2) 45%,transparent)}
+#insp table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#insp th{font-weight:500;color:var(--mut);font-size:11.5px;vertical-align:bottom}#insp th,#insp td{padding:4px 0 4px 6px;text-align:right;border-bottom:1px solid var(--line)}#insp th:first-child,#insp td:first-child{text-align:left;padding-left:0}#insp .kv td:first-child{color:var(--mut)}#insp td small{color:var(--mut);margin-left:4px}#insp tr.go{cursor:pointer}#insp tr.go:hover{background:color-mix(in srgb,var(--neon2) 9%,transparent)}#insp .vd{margin:0}#insp .two button{white-space:normal;justify-content:center}
+.lk{background:none!important;border:0;padding:0;box-shadow:none!important;color:color-mix(in srgb,var(--neon2) 75%,var(--ink));text-decoration:underline;text-underline-offset:2px;font-weight:500}.fc{display:flex;flex-wrap:wrap;gap:4px}.fc button{padding:3px 9px;min-width:30px}
+.rg{display:grid;grid-template-columns:1fr auto;gap:3px 8px}.rg output{color:var(--mut);font-variant-numeric:tabular-nums}.rg input{grid-column:1/-1}
+#bot{gap:6px;padding:7px 12px}.chp{display:inline-flex;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--acc) 5%,var(--panel))}.chp button{border:0;background:none;border-radius:8px;padding:5px 9px;font-weight:500;color:var(--mut)}.chp .tg{border-radius:8px 0 0 8px}.chp .tg+.ca{border-radius:0 8px 8px 0;border-left:1px solid var(--line);padding:5px 7px}.chp.on .tg,.chp .ca.wide{color:var(--ink)}.chp.on{border-color:color-mix(in srgb,var(--acc) 55%,var(--line))}.chp.on .tg::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--neon3)}.chp .tg::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--mut)}.chp b{font-weight:500;color:var(--mut)}.chp i{font-style:normal;font-size:10px}.chp .ca[aria-expanded=true]{background:linear-gradient(135deg,var(--acc),var(--neon3));color:#fff}.chp .ca[aria-expanded=true] b{color:#fff}#vwR{margin-left:auto;background:none;border-color:transparent;color:var(--mut)}
+.mn{position:absolute;z-index:7;width:264px;max-width:calc(100% - 16px);overflow:auto;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:var(--sh);display:flex;flex-direction:column;gap:9px;font-size:12.5px}.mn h4{margin:0;font-size:13px}.mn select{width:100%}#leg{cursor:grab}
+@media(max-width:760px){.chp button{padding:7px 9px}#vwR{margin-left:0}.tp{width:24px;height:24px}}
+main{container-type:inline-size}@container (max-width:1060px){#cvC,#cvF,#vwR span{display:none}#bot{gap:5px;padding:7px 10px}.chp button{padding:5px 8px}.chp .tg+.ca{padding:5px 6px}}
+
+/* v1.5: legend, colour schemes, example panel */
+.scb{height:12px;border-radius:4px}.mn input[type=color]{width:100%;height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:none}#mnC .two .col{min-width:0}
+#exd{border-color:color-mix(in srgb,var(--neon2) 60%,var(--line))!important}#exb{gap:9px!important}#exb p{margin:0}#exb p b{display:block;font-size:11.5px;color:color-mix(in srgb,var(--neon2) 72%,var(--ink))}#exb table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#exb th{font-weight:500;color:var(--mut);font-size:11.5px;vertical-align:bottom}#exb th,#exb td{padding:4px 0 4px 8px;text-align:right;border-bottom:1px solid var(--line)}#exb th:first-child,#exb td:first-child{text-align:left;padding-left:0}#exb tr.now td{background:color-mix(in srgb,var(--neon2) 10%,transparent)}#exb small{color:var(--mut);display:block}.gal em{font-style:normal;color:color-mix(in srgb,var(--neon2) 72%,var(--ink))}
+@container (max-width:1060px){#bot{gap:4px;padding:7px 8px}.chp .tg::before{display:none}.chp button{padding:5px 7px}.chp .tg:not([aria-pressed=true]){text-decoration:line-through}}
+
+/* 3D */
+#term{top:76px;transform:translateX(-50%);min-width:0;padding-bottom:10px}#term p{font-size:16px}#term pre{font-size:12px;margin:5px 0 2px}
+#leg{left:12px;bottom:12px;width:238px;cursor:default;pointer-events:none;display:flex;flex-direction:column;gap:7px}#leg[hidden]{display:none}.lr{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px}.lr small{grid-column:1/-1;color:var(--mut)}#leg .lr canvas{position:static;grid-column:1/-1;width:100%;height:10px;border-radius:3px;display:block}.lr span{font-variant-numeric:tabular-nums}.lr span:last-child{text-align:right}
+#cams{position:absolute;top:12px;right:12px;display:flex;gap:2px;padding:3px;border-radius:18px;background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:var(--sh)}#cams button{background:none;border-color:transparent;border-radius:999px;font-weight:600;padding:4px 10px}#cams button:hover{border-color:var(--neon2)}
+#pOnly,#ptl{display:flex;flex-direction:column;gap:7px}#dock h3{margin:0 0 4px;font-size:13px}#dock h3 small{font-weight:500;color:var(--mut)}#iAcross.bad{white-space:normal}#sp{margin:0}dialog h5:first-of-type{margin-top:6px}.sl{display:grid;grid-template-columns:minmax(0,1fr) 74px 14px;gap:8px;align-items:center}#edge[hidden]{display:none}
+#pc{width:100%;height:96px;display:block}.tb td small{display:block;margin-left:0!important}#dock details{font-size:12.5px}#ltab{overflow-x:auto}
+@media(max-width:760px){#cams{top:56px;right:auto;left:12px}#leg{width:170px;font-size:11px}#side[hidden]{display:flex!important}#edge{display:none!important}}
+@container (max-width:760px){#cams{top:56px}#term{top:104px}}
+</style></head>
+<body>
+<nav id="top"><a href="https://ankacha.github.io/" title="Home (ankacha.github.io)" aria-label="Home"><svg class="i" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a><h1>Wind Pusher 3D</h1><small>v1.0</small>
+<button id="bEx">Examples</button><button id="bOpen">Open</button><button id="bSave">Save</button><button id="bPng">Picture</button><button id="bCsv">CSV</button><button id="bChk">✓ Verification</button><button id="bHow">How it works</button><button id="bGuide">Guide</button><button id="bLim">Limits</button><button id="bAbout">About &amp; changelog</button>
+<button id="theme" aria-label="Switch between light and dark" title="Light / dark"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button></nav>
+<aside id="tools">
+<details class="sec" open style="border-top:0"><summary><span>Select &amp; build</span></summary><div class="sb"><div class="two">
+<button id="tV" class="on" title="Select, move, reshape, and turn the view (V)"><svg class="i" viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>Select <kbd>V</kbd></button>
+<button id="tB" title="Draw a rectangular building on the ground (B)"><svg class="i" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></svg>Box <kbd>B</kbd></button>
+<button id="tC" title="Draw a round building on the ground (C)"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3 3 7 3s7-1.300 7-3V6"/></svg>Round <kbd>C</kbd></button>
+<button id="tS" title="Draw any outline, corner by corner (S)"><svg class="i" viewBox="0 0 24 24"><path d="M4 19V9l7 3 2-8 7 5v10z"/></svg>Shape <kbd>S</kbd></button>
+<button id="tP" title="Place a probe to read speed and pressure (P)"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5"/><path d="M12 13v8M12 8h.01"/></svg>Probe <kbd>P</kbd></button>
+<button id="ped" title="Average wind 1.5 m above the ground, compared with an open site"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.500"/><path d="M12 8v7M8 11h8M12 15l-3 6M12 15l3 6"/></svg>Street level</button></div><div id="ptl"></div></div></details>
+<details class="sec" open><summary><span>Building</span></summary><div class="sb"><p class="note" id="nm"></p>
+<label class="col" id="selR">Selected<select id="sel"></select></label>
+<div class="two"><button id="bDup" title="Add a copy beside it">Duplicate</button><button id="bDel" title="Delete the selected building">Delete</button></div>
+<label class="row"><span>Width, along its x</span><input type="number" id="bw" min="0.1" max="300" step="any"><i>m</i></label><label class="row"><span>Depth, across</span><input type="number" id="bd" min="0.1" max="300" step="any"><i>m</i></label>
+<label class="row"><span id="hl">Height</span><input type="number" id="bh" min="0.1" max="300" step="any"><i>m</i></label>
+<div id="pOnly"><label class="col">Roof<select id="ro"></select></label>
+<label class="row" id="riR"><span>Roof rise</span><input type="number" id="ri" min="0" max="100" step="any"><i>m</i></label>
+<label class="col" id="rdR">Ridge<select id="rd"><option value="0">Along the depth</option><option value="1">Along the width</option></select></label>
+<label class="row"><span>Base above ground</span><input type="number" id="bz" min="0" max="290" step="any"><i>m</i></label><label class="row"><span>Canopy thickness</span><input type="number" id="th" min="0" max="20" step="any"><i>m</i></label><p class="note">Thickness 0 is a solid building. Any other value keeps only the roof.</p></div>
+<label class="row"><span>Turn this one</span><input type="number" id="ba" min="-360" max="720" step="5"><i>°</i></label><label class="row"><span>Porosity (open)</span><input type="number" id="por" min="0" max="95" step="5"><i>%</i></label>
+<input type="range" id="porr" min="0" max="95" step="5" aria-label="Porosity of the selected building"><p class="note" id="porK"></p></div></details>
+<details class="sec" open><summary><span>Wind</span></summary><div class="sb"><label class="row"><span>Speed at 10 m</span><input type="number" id="ws" min="1" max="60" step="0.5"><i>m/s</i></label><input type="range" id="wr" min="1" max="40" step="0.5" aria-label="Wind speed at 10 m height">
+<label class="row"><span>Turn the site</span><input type="number" id="tn" min="0" max="359" step="5"><i>°</i></label><input type="range" id="tr" min="0" max="355" step="5" aria-label="Turn the site in the wind">
+<label class="col">Ground<select id="z0"></select></label>
+<label class="col">Gusts<select id="gu"><option value="1">Natural, for this ground</option><option value="0">None: smooth wind</option><option value="2">Twice as gusty</option></select></label></div></details>
+<details class="sec" open><summary><span>Grid</span></summary><div class="sb"><label class="col">Detail<select id="det"><option value="quick">Quick: 0.3 million cells</option><option value="std">Standard: 1.2 million</option><option value="fine">Fine: 2.5 million</option><option value="vfine">Very fine: 5 million</option></select></label>
+<label class="col">Tunnel size<select id="room"><option value="0.7">Compact: finer cells, less room</option><option value="1">Normal</option><option value="1.4">Roomy: coarser cells</option></select></label><p class="note" id="pNote" hidden></p></div></details>
+</aside>
+<main><div id="wrap"><canvas id="fld"></canvas><canvas id="ui" tabindex="0" aria-label="3D view of the wind passing the buildings. Drag to turn, scroll to zoom."></canvas>
+<div id="term" role="status" hidden><div class="th">wind_pusher_3d://solver</div><p><span class="gt">&gt;</span> <span id="t1"></span><i class="blink">█</i></p><pre id="t2"></pre><small id="t3"></small></div>
+<div id="ctb"><button id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button><button id="play" class="on" title="Play or pause (Space)">❚❚ Pause</button><button id="again" title="Start the flow again (R)">↻ Restart</button></div>
+<div id="cams"><button id="v3" title="Three-quarter view (1)">3D</button><button id="vs" title="From the side (2)">Side</button><button id="vf" title="Looking down the wind (3)">Front</button><button id="vt" title="From above (4)">Top</button><button id="fit" title="Fit the view (F)">⤢ Fit</button></div>
+<div id="leg"></div><div id="edge" hidden><button id="eR" title="Show the results"><span>‹</span>Results</button></div><div id="chip" hidden></div><div id="toast" role="status" hidden></div></div>
+<div id="bot" role="toolbar" aria-label="What the picture shows"><span class="chp" id="cC"><button type="button" class="ca wide" data-m="C" aria-haspopup="dialog" aria-expanded="false">Colours <b id="cvC"></b><i>▴</i></button></span><span class="chp" id="cY"><button type="button" class="tg" data-t="sy" title="Side slice on or off">Side slice</button><button type="button" class="ca" data-m="Y" aria-haspopup="dialog" aria-expanded="false" aria-label="Side slice settings"><i>▴</i></button></span><span class="chp" id="cX"><button type="button" class="tg" data-t="sx" title="Cross slice on or off">Cross slice</button><button type="button" class="ca" data-m="X" aria-haspopup="dialog" aria-expanded="false" aria-label="Cross slice settings"><i>▴</i></button></span><span class="chp" id="cZ"><button type="button" class="tg" data-t="sz" title="Level slice on or off">Level slice</button><button type="button" class="ca" data-m="Z" aria-haspopup="dialog" aria-expanded="false" aria-label="Level slice settings"><i>▴</i></button></span><span class="chp" id="cS"><button type="button" class="tg" data-t="surf" title="Face pressure on or off">Face pressure</button></span><span class="chp" id="cP"><button type="button" class="tg" data-t="part" title="Particles on or off">Particles</button><button type="button" class="ca" data-m="P" aria-haspopup="dialog" aria-expanded="false" aria-label="Particles settings"><i>▴</i></button></span><span class="chp" id="cT"><button type="button" class="tg" data-t="str" title="Streamlines on or off">Streamlines</button></span><span class="chp" id="cA"><button type="button" class="tg" data-t="load" title="Loads on or off">Loads</button></span><span class="chp" id="cL"><button type="button" class="tg" data-t="lab" title="Labels on or off">Labels</button><button type="button" class="ca" data-m="L" aria-haspopup="dialog" aria-expanded="false" aria-label="Labels settings"><i>▴</i></button></span><button type="button" id="vwR" title="Put every setting in this bar back to its usual value">↺ Reset</button></div>
+<div class="mn" id="mnC" role="dialog" aria-label="Colours" hidden><h4>Colours</h4><label class="col">Colour the slices by<select id="map"><option value="speed">Speed</option><option value="pressure">Pressure</option><option value="ratio">Speed-up against open wind</option><option value="none">Off</option></select></label><label class="col">Show<select id="avg"><option value="0">Live flow</option><option value="1">Average flow</option></select></label><label class="col">Speed colours<select id="ss"></select></label><label class="col">Pressure colours<select id="sp_"></select></label><label class="row"><span>Top speed (0 = automatic)</span><input type="number" id="cs" min="0" step="any"><i>m/s</i></label><label class="row"><span>Top pressure (0 = automatic)</span><input type="number" id="cp" min="0" step="any"><i>Pa</i></label><label class="col">Slice opacity<input type="range" id="al" min="0.3" max="1" step="0.02"></label></div>
+<div class="mn" id="mnY" role="dialog" aria-label="Slice along the wind" hidden><h4>Slice along the wind</h4><p class="note">Position across the tunnel</p><div class="sl"><input type="range" id="py" aria-label="Position of the side slice"><input type="number" id="pyn" step="0.5" aria-label="Position of the side slice, metres"><i>m</i></div></div><div class="mn" id="mnX" role="dialog" aria-label="Slice across the wind" hidden><h4>Slice across the wind</h4><p class="note">Distance along the wind</p><div class="sl"><input type="range" id="px" aria-label="Position of the cross slice"><input type="number" id="pxn" step="0.5" aria-label="Position of the cross slice, metres"><i>m</i></div></div><div class="mn" id="mnZ" role="dialog" aria-label="Level slice" hidden><h4>Level slice</h4><p class="note">Height above the ground</p><div class="sl"><input type="range" id="pz" aria-label="Level of the slice"><input type="number" id="pzn" step="0.5" aria-label="Level of the slice, metres"><i>m</i></div></div>
+<div class="mn" id="mnP" role="dialog" aria-label="Particles and playback" hidden><h4>Particles and playback</h4><label class="col">Number<input type="range" id="np" min="500" max="8000" step="500"></label><label class="col">Trail length<input type="range" id="trl" min="3" max="30" step="1"></label><label class="col">Playback<select id="spd"><option value="0">As fast as it can</option><option value="1">Real time</option><option value="4">4 × real time</option></select></label></div>
+<div class="mn" id="mnL" role="dialog" aria-label="Labels" hidden><h4>Labels</h4><label><input type="checkbox" id="oProf">Wind profile</label><label><input type="checkbox" id="oLeg">Colour scale</label><label><input type="checkbox" id="oSnap">Snap when drawing</label><p class="note">Hold Alt to place freely.</p></div>
+</main>
+<aside id="side" aria-label="Results"><div id="sideH"><b style="flex:1">Results</b><button id="sX" title="Hide this panel" aria-label="Hide this panel">»</button></div>
+<div id="dock"><details id="exd" open hidden><summary>About this example</summary><div class="in"><p class="note" id="exN"></p></div></details>
+<details id="info" open><summary>Info panel</summary><div id="bar"><i></i></div><dl><dt>Flow</dt><dd id="iFlow">Starting</dd><dt>Averages</dt><dd id="iAvg">–</dd><dt>Fastest air on the slices</dt><dd id="iMax">–</dd><dt>Speed</dt><dd id="iRate">Starting</dd><dt>Grid</dt><dd id="iGrid">–</dd><dt>Across the thinnest side</dt><dd id="iAcross">–</dd><dt>Tunnel filled by buildings</dt><dd id="iBlk">–</dd><dt>Running on</dt><dd id="iDev">–</dd></dl></details>
+<details id="loads" open><summary>Loads on the building</summary><div class="in"><div id="ltab" class="tb"></div><div class="two"><button id="bBase">Set as baseline</button><button id="bClr" hidden>Clear baseline</button></div></div></details>
+<details id="eur" open><summary>Eurocode comparison</summary><div class="in"><div id="etab" class="tb"></div><button id="bSite">Site and building values…</button></div></details>
+<details id="push"><summary>Push over time</summary><div class="in"><select id="pk" aria-label="Which push to plot"><option value="s">Across the wind</option><option value="a">Along the wind</option><option value="u">Uplift</option></select><canvas id="pc" aria-label="Push on the building over time"></canvas><p class="note" id="ptx"></p></div></details>
+<details id="swp"><summary>Sweep a parameter</summary><div class="in"><label class="col">Change<select id="sk"></select></label><div class="three"><label class="col">From<input type="number" id="sf" step="any"></label><label class="col">To<input type="number" id="st" step="any"></label><label class="col">Cases<input type="number" id="sn" min="2" max="12" value="4"></label></div><button id="sgo">Run sweep</button><p class="note" id="sp" role="status" hidden></p><div id="sout" class="tb"></div></div></details></div></aside>
+<dialog id="dlg"><div id="dlgB"></div><form method="dialog"><button class="on">Close</button></form></dialog>
+<script id="core">
+/* ============================================================================
+   SOLVER: 3D lattice Boltzmann (D3Q19). The same scheme as the 2D app, with one
+   more dimension: two-relaxation-time regularised collision and a Smagorinsky
+   large-eddy model.
+
+   The step for one cell is written once, in kernel(), in the few words that
+   WGSL (graphics card) and JavaScript (processor) share. Both versions are
+   generated from it, so they cannot drift apart.
+
+   Grid: x along the wind, y across it, z up. Index = (z * ny + y) * nx + x.
+   Directions come in nine opposite pairs: number 1 + 2p goes along PAIR[p],
+   number 2 + 2p goes the other way, and 0 is at rest. Stored values are after
+   collision; each step pulls.
+
+   cfg = {nx, ny, nz, tau0, cs, prof (nz speeds), flag (n), por (n, optional),
+          drag (ground friction), modes (gusts, optional), per (x and y joined),
+          force (along x), still, out/inn/side (absorbing layers off when 0)}
+   flag: bit 0 = solid; bit i = the value that would arrive along direction i
+   comes from a wall, so the cell's own outgoing value is sent back (no-slip,
+   exactly halfway between cells).
+   ========================================================================== */
+const PAIR=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[1,-1,0],[1,0,1],[1,0,-1],[0,1,1],[0,1,-1]];
+const DIRS=[[0,0,0],...PAIR.flatMap(c=>[c,c.map(v=>-v)])],Q19=19;
+const W19=DIRS.map(c=>[1/3,1/18,1/36][c.reduce((a,v)=>a+v*v,0)]);
+const OPP=DIRS.map((_,i)=>i?((i-1)^1)+1:0);
+const dirNo=(a,b,c)=>DIRS.findIndex(d=>d[0]==a&&d[1]==b&&d[2]==c);
+const MY=DIRS.map(d=>dirNo(d[0],-d[1],d[2])),MZ=DIRS.map(d=>dirNo(d[0],d[1],-d[2])),MYZ=DIRS.map(d=>dirNo(d[0],-d[1],-d[2]));   // mirrors, for the frictionless sides, top and ground
+const MAGIC=3/16,ODDMAX=.8;
+const NMODE=48;
+const num=v=>{const s=String(+v.toPrecision(9));return/[.e]/.test(s)?s:s+'.'};
+/* sum of +-names for a direction: dot([1,0,-1],['ux','uy','uz']) = 'ux-uz' */
+const dot=(c,n)=>c.map((v,i)=>v?(v>0?'+':'-')+n[i]:'').join('').replace(/^\+/,'')||'0.';
+
+function kernel(js){
+  const F=(i,k)=>`f[${i}*n+${k}]`,V=js?'let':'var',S=[];const add=s=>S.push(s);
+  /* where the value arriving along direction i is found. At the open sides and the ground the air is mirrored */
+  const src=i=>{const c=DIRS[i],b=c[1]?(c[1]>0?'yb':'yt'):0,d=c[2]?(c[2]>0?'zb':'zt'):0;
+    const dir=b&&d?`select(select(${i},${MY[i]},${b}m),select(${MZ[i]},${MYZ[i]},${b}m),${d})`:b?`select(${i},${MY[i]},${b}m)`:d?`select(${i},${MZ[i]},${d})`:i;
+    return`f[select(${dir}*n+kk${c[0]?(c[0]>0?'+Xm':'+Xp'):''}${c[1]?(c[1]>0?'+Ym':'+Yp'):''}${c[2]?(c[2]>0?'+Zm':'+Zp'):''},${OPP[i]}*n+kk,(fl&${1<<i}${js?'':'u'})!=0${js?'':'u'})]`};
+  const feqP=(p,r,a,b,c)=>{const w=num(W19[1+2*p]);return`${w}*${r}*(1.-1.5*(${a}*${a}+${b}*${b}+${c}*${c})+4.5*(${dot(PAIR[p],[a,b,c])})*(${dot(PAIR[p],[a,b,c])}))`};
+  const feqO=(p,r,a,b,c)=>`${num(3*W19[1+2*p])}*${r}*(${dot(PAIR[p],[a,b,c])})`;
+  add(`if(solid){${W19.map((w,i)=>`g[${i}*n+k]=${num(w)};`).join('')}${js?'V[4*k]=0;V[4*k+1]=0;V[4*k+2]=0;V[4*k+3]=0;':'V[k]=vec4<f32>(0.);'}}else{`);
+  add(`let inl=per==0&&x==0;let outl=per==0&&x==nx-1;let kk=select(select(k,k-1,outl),k+1,inl);`);
+  add(`let fl=${js?'flag[kk]':'flag[kk]'};`);
+  for(let i=0;i<19;i++)add(`${V} q${i}=0.;`);
+  if(js)add(`if(fl==0&&x>1&&x<nx-2&&y>0&&y<ny-1&&z>0&&z<nz-1){${DIRS.map((c,i)=>`q${i}=f[${i}*n+k-(${c[0]}+${c[1]}*nx+${c[2]}*nx*ny)];`).join('')}}else{`);
+  else add('{');
+  add(`let yb=y==0;let yt=y==ny-1;let zb=z==0;let zt=z==nz-1;let ybm=yb&&per==0;let ytm=yt&&per==0;let wy=(ny-1)*nx;`);
+  add(`let Xm=select(-1,nx-1,per==1&&x==0);let Xp=select(1,1-nx,per==1&&x==nx-1);let Ym=select(-nx,select(0,wy,per==1),yb);let Yp=select(nx,select(0,-wy,per==1),yt);let Zm=select(-nx*ny,0,zb);let Zp=select(nx*ny,0,zt);`);
+  add(DIRS.map((_,i)=>i?`q${i}=${src(i)};`:`q0=f[kk];`).join('')+'}');
+  add(`let r=${DIRS.map((_,i)=>'q'+i).join('+')};`);
+  const mom=a=>dot(DIRS.map(d=>d[a]),DIRS.map((_,i)=>'q'+i));
+  add(`${V} ux=(${mom(0)})/r;${V} uy=(${mom(1)})/r;${V} uz=(${mom(2)})/r;let t0=e[nz+x];`);
+  /* the two ends: wind profile with gusts on the left, free outflow on the right */
+  add(`if(inl||outl){${V} R=1.;${V} a=max(0.,ux);${V} b=uy;${V} c=uz;let m1=select(1.-1./max(t0,.6),0.,inl);
+if(inl){R=r;a=e[z];b=0.;c=0.;let s0=min(1.,(FL(z)+.5)/6.);for(var m=0;m<nm;m++){let o=eM+8*m;let s=sin(e[o]*FL(y)+e[o+1]*FL(z)+e[o+2]-e[o+3]*tm);a+=e[o+4]*s;b+=e[o+5]*s;c+=e[o+6]*s*s0;}}`);
+  add(`let e0=${num(1/3)};g[k]=e0*R*(1.-1.5*(a*a+b*b+c*c))+m1*(q0-e0*r*(1.-1.5*(ux*ux+uy*uy+uz*uz)));`);
+  PAIR.forEach((_,p)=>{const i=1+2*p;add(`{let A=${feqP(p,'R','a','b','c')};let B=${feqO(p,'R','a','b','c')};let C=${feqP(p,'r','ux','uy','uz')};let D=${feqO(p,'r','ux','uy','uz')};g[${i}*n+k]=A+B+m1*(q${i}-C-D);g[${i+1}*n+k]=A-B+m1*(q${i+1}-C+D);}`)});
+  add(js?'V[4*k]=a;V[4*k+1]=b;V[4*k+2]=c;V[4*k+3]=R-1;':'V[k]=vec4<f32>(a,b,c,R-1.);');
+  add('}else{');
+  /* forces: inflow layer, ground friction, porous shapes (Guo and Zhao: solved with the velocity, so stable for any resistance) */
+  add(`${V} Fx=force+e[nz+nx+x]*r*(e[z]-ux);${V} Fy=0.;${V} Fz=0.;if(z==0){let s=drag*r*sqrt(ux*ux+uy*uy);Fx-=s*ux;Fy-=s*uy;}ux+=.5*Fx/r;uy+=.5*Fy/r;`);
+  add(`let C=por[k];if(C>0.){let zz=2./(1.+sqrt(1.+C*sqrt(ux*ux+uy*uy+uz*uz)))-1.;Fx+=2.*r*ux*zz;Fy+=2.*r*uy*zz;Fz+=2.*r*uz*zz;ux+=ux*zz;uy+=uy*zz;uz+=uz*zz;}`);
+  add(`let b0=1.-1.5*(ux*ux+uy*uy+uz*uz);`);
+  PAIR.forEach((c,p)=>{const w=W19[1+2*p],i=1+2*p;add(`let c${p}=${dot(c,['ux','uy','uz'])};let s${p}=${num(w)}*r*(b0+4.5*c${p}*c${p});let d${p}=q${i}+q${i+1}-2.*s${p};`)});
+  const pi=(a,b)=>{const t=PAIR.map((c,p)=>c[a]*c[b]?(c[a]*c[b]>0?'+':'-')+'d'+p:'').join('');return t.replace(/^\+/,'')};
+  add(`let xx=${pi(0,0)};let yy=${pi(1,1)};let zz=${pi(2,2)};let xy=${pi(0,1)};let xz=${pi(0,2)};let yz=${pi(1,2)};let tr=(xx+yy+zz)/3.;`);
+  add(`let Q=sqrt(xx*xx+yy*yy+zz*zz+2.*(xy*xy+xz*xz+yz*yz));let tau=.5*(t0+sqrt(t0*t0+les*Q/r));let wm=.5/min(${num(ODDMAX)},.5+${num(MAGIC)}/(tau-.5));let w1=4.5*(1.-.5/tau*2.*.5*2.);let om=.5-wm;let fm=3.*(1.-wm);`);
+  add(`let h=1.+(e[nz+2*nx+x]+e[nz+3*nx+y]+e[nz+3*nx+ny+z])*(1./r-1.);`);   // absorbing layers ease the pressure back to normal
+  add(`g[k]=h*(${num(1/3)}*(r*b0-w1*tr));`);
+  PAIR.forEach((c,p)=>{const w=W19[1+2*p],i=1+2*p,q=[];if(c[0])q.push('xx');if(c[1])q.push('yy');if(c[2])q.push('zz');
+    if(c[0]&&c[1])q.push((c[1]>0?'2.*':'-2.*')+'xy');if(c[0]&&c[2])q.push((c[2]>0?'2.*':'-2.*')+'xz');if(c[1]&&c[2])q.push((c[2]>0?'2.*':'-2.*')+'yz');
+    add(`{let E=s${p}+w1*${num(w)}*(${q.join('+').replace(/\+-/g,'-')}-tr);let a=${num(6*w)}*r*c${p};let B=.5*a+om*(q${i}-q${i+1}-a)+fm*${num(w)}*(${dot(c,['Fx','Fy','Fz'])});g[${i}*n+k]=h*(E+B);g[${i+1}*n+k]=h*(E-B);}`)});
+  add(js?'V[4*k]=ux;V[4*k+1]=uy;V[4*k+2]=uz;V[4*k+3]=r*h-1;':'V[k]=vec4<f32>(ux,uy,uz,r*h-1.);');
+  add('}}');
+  return S.join('\n').replace('4.5*(1.-.5/tau*2.*.5*2.)','4.5*(1.-1./tau)')}
+
+/* everything that varies along one axis, in one list: profile (nz) | relaxation time (nx) | inflow layer (nx) | outflow layer (nx) | side layers (ny) | top layer (nz) | gusts (8 per mode) */
+function edges(c){const{nx,ny,nz}=c,M=c.modes||[],o0=nz+3*nx+ny+nz,e=new Float32Array(o0+M.length+8),on=(v,d)=>v==null?d:v;e.set(c.prof);
+  for(let x=0;x<nx;x++){const o=c.per?0:Math.max(0,(x-nx*.88)/(nx*.12)),i=c.per?0:Math.max(0,(nx*.06-x)/(nx*.06));e[nz+x]=c.tau0+.5*o*o;e[nz+nx+x]=on(c.inn,.05)*i*i;e[nz+2*nx+x]=on(c.out,.08)*o*o}
+  if(!c.per){const s=on(c.side,.06);for(let y=0;y<ny;y++){const h=ny*.1,a=Math.max(0,(h-Math.min(y,ny-1-y))/h);e[nz+3*nx+y]=s*a*a}for(let z=0;z<nz;z++){const h=nz*.12,a=Math.max(0,(z+.5-nz+h)/h);e[nz+3*nx+ny+z]=s*a*a}}
+  e.set(M,o0);return e}
+const modeAt=c=>c.nz+3*c.nx+c.ny+c.nz;
+
+/* wall bits for every cell, from the solid cells (1 = solid) */
+function flagsOf(c,solid){const{nx,ny,nz}=c,a=nx*ny,f=new Uint32Array(a*nz);
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const k=z*a+y*nx+x;if(!solid[k])continue;f[k]|=1;
+    for(let i=1;i<19;i++){const d=DIRS[i];let X=x+d[0],Y=y+d[1],Z=z+d[2];if(c.per){X=(X+nx)%nx;Y=(Y+ny)%ny}if(X>=0&&Y>=0&&Z>=0&&X<nx&&Y<ny&&Z<nz)f[Z*a+Y*nx+X]|=1<<i}
+    /* mirrored neighbours at the ground and sides: the value from the cell beside, by way of the mirror */
+    if(z==0)for(let i=1;i<19;i++){const d=DIRS[i];if(d[2]<=0)continue;const X=x+d[0],Y=y+d[1];if(X>=0&&Y>=0&&X<nx&&Y<ny)f[Y*nx+X]|=1<<i}}
+  return f}
+
+/* starting flow: the wind profile everywhere, at normal pressure */
+class CpuSim{
+  constructor(c){this.kind='cpu';this.load(c)}
+  load(c){this.c=c;const n=this.n=c.nx*c.ny*c.nz;this.t=0;this.e=edges(c);this.por=c.por||new Float32Array(n);this.V=new Float32Array(4*n);this.acc=null;this.an=0;
+    this.f=new Float32Array(19*n);this.g=new Float32Array(19*n);const a=c.nx*c.ny;
+    for(let k=0;k<n;k++){const s=c.flag[k]&1,u=s||c.still||c.per?0:c.prof[(k/a)|0];for(let i=0;i<19;i++){const q=3*DIRS[i][0]*u;this.f[i*n+k]=W19[i]*(1+q+.5*q*q-1.5*u*u)}this.V[4*k]=u}
+    this.run=CpuSim.fn||(CpuSim.fn=new Function('f','g','flag','e','V','por','c','tm','z0','z1',`const{nx,ny,nz}=c,n=nx*ny*nz,per=c.per?1:0,les=18*Math.SQRT2*c.cs*c.cs,force=c.force||0,drag=c.drag||0,nm=(c.modes||[]).length/8,eM=${'2*nz+3*nx+ny'},sqrt=Math.sqrt,min=Math.min,max=Math.max,sin=Math.sin,FL=v=>v,select=(a,b,q)=>q?b:a;
+for(let z=z0;z<z1;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const k=(z*ny+y)*nx+x,solid=flag[k]&1;${kernel(true)}}`))}
+  step(m=1){for(let t=0;t<m;t++){this.run(this.f,this.g,this.c.flag,this.e,this.V,this.por,this.c,this.t++,0,this.c.nz);const s=this.f;this.f=this.g;this.g=s}}
+  reset(){this.acc=null;this.an=0}
+  accumulate(){const n=this.n,V=this.V,A=this.acc||(this.acc=new Float32Array(6*n));for(let k=0,j=0,o=0;k<n;k++,j+=4,o+=6){const a=V[j],b=V[j+1],c=V[j+2],s=a*a+b*b+c*c;A[o]+=a;A[o+1]+=b;A[o+2]+=c;A[o+3]+=V[j+3];A[o+4]+=Math.sqrt(s);A[o+5]+=s}this.an++}
+  /* one cell as [u, v, w, density - 1, speed], live or averaged */
+  cell(k,avg,o,j){if(avg&&this.an){const A=this.acc,i=6*k,q=1/this.an;for(let a=0;a<4;a++)o[j+a]=A[i+a]*q}else for(let a=0;a<4;a++)o[j+a]=this.V[4*k+a]}
+  setLists(cells,links){this.cells=cells;this.links=links}
+  setParts(p){this.parts=p}
+  read(o){const{nx,ny,nz}=this.c,[X,Y,Z]=o.planes,s=new Float32Array(4*(ny*nz+nx*nz+nx*ny));let j=0;
+    for(let z=0;z<nz;z++)for(let y=0;y<ny;y++,j+=4)this.cell((z*ny+y)*nx+X,o.avg,s,j);for(let z=0;z<nz;z++)for(let x=0;x<nx;x++,j+=4)this.cell((z*ny+Y)*nx+x,o.avg,s,j);for(let y=0;y<ny;y++)for(let x=0;x<nx;x++,j+=4)this.cell((Z*ny+y)*nx+x,o.avg,s,j);
+    const c=new Float32Array(4*this.cells.length),l=new Float32Array(this.links.length);for(let i=0;i<this.cells.length;i++)for(let a=0;a<4;a++)c[4*i+a]=this.V[4*this.cells[i]+a];for(let i=0;i<l.length;i++)l[i]=.5*(this.f[this.links[i]]+this.g[this.links[i]]);   // the mean of the last two steps: the push alternates a little from step to step
+    this.move(o);return{slices:s,cells:c,links:l,parts:this.parts.slice(),an:this.an}}
+  move(o){const{nx,ny,nz}=this.c,P=this.parts,S=o.spawn,q=new Float32Array(5),at=(x,y,z)=>this.cell((Math.min(nz-1,Math.max(0,z|0))*ny+Math.min(ny-1,Math.max(0,y|0)))*nx+Math.min(nx-1,Math.max(0,x|0)),o.avg,q,0);
+    for(let i=0;i<P.length;i+=4){let x=P[i],y=P[i+1],z=P[i+2],l=P[i+3]-o.m;at(x,y,z);const hx=x+.5*q[0]*o.m,hy=y+.5*q[1]*o.m,hz=z+.5*q[2]*o.m;at(hx,hy,hz);x+=q[0]*o.m;y+=q[1]*o.m;z+=q[2]*o.m;
+      const out=x<0||y<0||z<0||x>=nx-1||y>=ny||z>=nz;if(l<0||out||this.c.flag[((z|0)*ny+(y|0))*nx+(x|0)]&1){const r=Math.random;x=r()<.45?S[0]+2*r():S[0]+(S[3]-S[0])*r();y=S[1]+(S[4]-S[1])*r();z=S[2]+(S[5]-S[2])*r()**1.3;l=S[6]*(.3+r())+1e7}   // + 1e7 marks a new start
+      else if(l>5e6)l-=1e7;P[i]=x;P[i+1]=y;P[i+2]=z;P[i+3]=l}}
+  full(avg){const n=this.n,o=new Float32Array(6*n);if(avg&&this.an){const q=1/this.an;for(let i=0;i<6*n;i++)o[i]=this.acc[i]*q}else for(let k=0;k<n;k++){const j=4*k,i=6*k,V=this.V,s=V[j]**2+V[j+1]**2+V[j+2]**2;o[i]=V[j];o[i+1]=V[j+1];o[i+2]=V[j+2];o[i+3]=V[j+3];o[i+4]=Math.sqrt(s);o[i+5]=s}return o}
+}
+
+/* ---------- graphics card ---------- */
+const HEAD=`struct P{nx:i32,ny:i32,nz:i32,per:i32,les:f32,force:f32,drag:f32,nm:i32}
+fn FL(v:i32)->f32{return f32(v);}
+`;
+const WGSL_FLOW=()=>HEAD+`
+@group(0)@binding(0) var<uniform> U:P;
+@group(0)@binding(1) var<storage,read> f:array<f32>;
+@group(0)@binding(2) var<storage,read_write> g:array<f32>;
+@group(0)@binding(3) var<storage,read> flag:array<u32>;
+@group(0)@binding(4) var<storage,read> e:array<f32>;
+@group(0)@binding(5) var<storage,read_write> V:array<vec4<f32>>;
+@group(0)@binding(6) var<storage,read> por:array<f32>;
+@group(0)@binding(7) var<storage,read_write> clk:array<u32>;
+@compute @workgroup_size(32,2,2) fn main(@builtin(global_invocation_id) id:vec3<u32>){
+let nx=U.nx;let ny=U.ny;let nz=U.nz;let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);if(x>=nx||y>=ny||z>=nz){return;}
+let n=nx*ny*nz;let k=(z*ny+y)*nx+x;let per=U.per;let les=U.les;let force=U.force;let drag=U.drag;let nm=U.nm;let eM=2*nz+3*nx+ny;let tm=f32(clk[0]);let solid=(flag[k]&1u)!=0u;
+${kernel(false)}
+}`;
+const WGSL_TICK=`@group(0)@binding(0) var<storage,read_write> clk:array<u32>;
+@compute @workgroup_size(1) fn main(){clk[0]=clk[0]+1u;}`;
+const WGSL_INIT=HEAD+`
+@group(0)@binding(0) var<uniform> U:P;
+@group(0)@binding(1) var<storage,read_write> f:array<f32>;
+@group(0)@binding(2) var<storage,read_write> V:array<vec4<f32>>;
+@group(0)@binding(3) var<storage,read> flag:array<u32>;
+@group(0)@binding(4) var<storage,read> e:array<f32>;
+@compute @workgroup_size(32,2,2) fn main(@builtin(global_invocation_id) id:vec3<u32>){let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);if(x>=U.nx||y>=U.ny||z>=U.nz){return;}
+let n=U.nx*U.ny*U.nz;let k=(z*U.ny+y)*U.nx+x;var u=e[z];if((flag[k]&1u)!=0u||U.per==1){u=0.;}V[k]=vec4<f32>(u,0.,0.,0.);
+${DIRS.map((c,i)=>`f[${i}*n+k]=${num(W19[i])}*(1.+${num(3*c[0])}*u+${num(4.5*c[0]*c[0])}*u*u-1.5*u*u);`).join('\n')}}`;
+const WGSL_ACC=HEAD+`
+@group(0)@binding(0) var<uniform> U:P;
+@group(0)@binding(1) var<storage,read> V:array<vec4<f32>>;
+@group(0)@binding(2) var<storage,read_write> A:array<f32>;
+@compute @workgroup_size(32,2,2) fn main(@builtin(global_invocation_id) id:vec3<u32>){let x=i32(id.x);let y=i32(id.y);let z=i32(id.z);if(x>=U.nx||y>=U.ny||z>=U.nz){return;}
+let k=(z*U.ny+y)*U.nx+x;let v=V[k];let s=dot(v.xyz,v.xyz);let o=6*k;A[o]+=v.x;A[o+1]+=v.y;A[o+2]+=v.z;A[o+3]+=v.w;A[o+4]+=sqrt(s);A[o+5]+=s;}`;
+/* copies out what the screen needs: three slices, chosen cells and wall links; and moves the particles */
+const LOOK=`struct L{px:i32,py:i32,pz:i32,avg:i32,q:f32,m:f32,seed:f32,life:f32,lo:vec4<f32>,hi:vec4<f32>}
+fn val(k:i32)->vec4<f32>{if(K.avg==1){let o=6*k;return vec4<f32>(A[o],A[o+1],A[o+2],A[o+3])*K.q;}return V[k];}`;
+const WGSL_SLICE=HEAD+`
+@group(0)@binding(0) var<uniform> U:P;@group(0)@binding(1) var<uniform> K:L;
+@group(0)@binding(2) var<storage,read> V:array<vec4<f32>>;@group(0)@binding(3) var<storage,read> A:array<f32>;@group(0)@binding(4) var<storage,read_write> o:array<vec4<f32>>;
+${LOOK}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3<u32>){let nx=U.nx;let ny=U.ny;let nz=U.nz;let j=i32(id.x)+i32(id.y)*4096;let a=ny*nz;let b=a+nx*nz;let c=b+nx*ny;if(j>=c||i32(id.x)>=4096){return;}
+var k=0;if(j<a){k=((j/ny)*ny+j%ny)*nx+K.px;}else if(j<b){let i=j-a;k=((i/nx)*ny+K.py)*nx+i%nx;}else{let i=j-b;k=(K.pz*ny+i/nx)*nx+i%nx;}o[j]=val(k);}`;
+const WGSL_CELLS=`@group(0)@binding(0) var<storage,read> V:array<vec4<f32>>;@group(0)@binding(1) var<storage,read> at:array<u32>;@group(0)@binding(2) var<storage,read_write> o:array<vec4<f32>>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3<u32>){if(id.x<arrayLength(&at)){o[id.x]=V[at[id.x]];}}`;
+const WGSL_LINKS=`@group(0)@binding(0) var<storage,read> f:array<f32>;@group(0)@binding(1) var<storage,read> b:array<f32>;@group(0)@binding(2) var<storage,read> at:array<u32>;@group(0)@binding(3) var<storage,read_write> o:array<f32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3<u32>){if(id.x<arrayLength(&at)){o[id.x]=.5*(f[at[id.x]]+b[at[id.x]]);}}`;
+const WGSL_PARTS=HEAD+`
+@group(0)@binding(0) var<uniform> U:P;@group(0)@binding(1) var<uniform> K:L;
+@group(0)@binding(2) var<storage,read> V:array<vec4<f32>>;@group(0)@binding(3) var<storage,read> A:array<f32>;@group(0)@binding(4) var<storage,read_write> p:array<vec4<f32>>;@group(0)@binding(5) var<storage,read> flag:array<u32>;
+${LOOK}
+fn cel(v:vec3<f32>)->i32{let c=clamp(vec3<i32>(floor(v)),vec3<i32>(0),vec3<i32>(U.nx-1,U.ny-1,U.nz-1));return(c.z*U.ny+c.y)*U.nx+c.x;}
+/* speed at a point, blended between cell centres */
+fn vat(v:vec3<f32>)->vec3<f32>{let q=clamp(v-.5,vec3<f32>(0.),vec3<f32>(f32(U.nx)-1.001,f32(U.ny)-1.001,f32(U.nz)-1.001));let a=floor(q);let t=q-a;let k=cel(a+.5);let s=U.nx;let w=U.nx*U.ny;
+return mix(mix(mix(val(k).xyz,val(k+1).xyz,t.x),mix(val(k+s).xyz,val(k+s+1).xyz,t.x),t.y),mix(mix(val(k+w).xyz,val(k+w+1).xyz,t.x),mix(val(k+w+s).xyz,val(k+w+s+1).xyz,t.x),t.y),t.z);}
+fn rnd(a:u32)->f32{var h=a*747796405u+2891336453u;h=((h>>((h>>28u)+4u))^h)*277803737u;return f32((h>>22u)^h)/4294967296.;}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3<u32>){let i=id.x;if(i>=arrayLength(&p)){return;}var c=p[i];var v=c.xyz;var l=c.w-K.m;let h=v+.5*K.m*vat(v);v+=K.m*vat(h);
+let S=vec3<f32>(f32(U.nx-1),f32(U.ny),f32(U.nz));if(l<0.||any(v<vec3<f32>(0.))||any(v>=S)||(flag[cel(v)]&1u)!=0u){let s=(i*8u+u32(K.seed)*65537u);let r=vec3<f32>(rnd(s),rnd(s+1u),pow(rnd(s+2u),1.3));v=mix(K.lo.xyz,K.hi.xyz,r);if(rnd(s+3u)<.45){v.x=K.lo.x+2.*r.x;}l=K.life*(.3+rnd(s+4u))+1e7;}
+else if(l>5e6){l-=1e7;}p[i]=vec4<f32>(v,l);}`;
+
+class GpuSim{
+  static async device(){if(!globalThis.navigator||!navigator.gpu)return{why:'this browser or page does not offer WebGPU'};
+    try{const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!a)return{why:'no usable graphics card was found'};
+      const l=a.limits,d=await a.requestDevice({requiredLimits:{maxStorageBufferBindingSize:l.maxStorageBufferBindingSize,maxBufferSize:l.maxBufferSize}}),i=a.info||{};
+      return{device:d,most:Math.floor(Math.min(l.maxStorageBufferBindingSize,l.maxBufferSize,2147483000)/76),name:[i.vendor,i.architecture||i.description].filter(Boolean).join(' ')}}
+    catch(e){return{why:e.message||'the graphics card refused the request'}}}
+  static async pipeline(d){d.pushErrorScope('validation');const mk=async code=>{const m=d.createShaderModule({code});return d.createComputePipelineAsync({layout:'auto',compute:{module:m,entryPoint:'main'}})};
+    const n=['flow','tick','init','acc','slice','cells','links','parts'],l=await Promise.all([WGSL_FLOW(),WGSL_TICK,WGSL_INIT,WGSL_ACC,WGSL_SLICE,WGSL_CELLS,WGSL_LINKS,WGSL_PARTS].map(mk)),e=await d.popErrorScope();if(e)throw Error(e.message);return Object.fromEntries(n.map((k,i)=>[k,l[i]]))}
+  constructor(d,pipe,c){this.kind='gpu';this.d=d;this.pipe=pipe;this.load(c)}
+  buf(size,usage,data){const b=this.d.createBuffer({size:Math.max(16,Math.ceil(size/4)*4),usage});if(data)this.d.queue.writeBuffer(b,0,data);this.all.push(b);return b}
+  bind(p,l){return this.d.createBindGroup({layout:this.pipe[p].getBindGroupLayout(0),entries:l.map((buffer,binding)=>({binding,resource:{buffer}}))})}
+  load(c){this.destroy();this.all=[];this.dead=false;const{nx,ny,nz}=c,n=this.n=nx*ny*nz,S=GPUBufferUsage.STORAGE,W=GPUBufferUsage.COPY_DST,R=GPUBufferUsage.COPY_SRC,N=GPUBufferUsage.UNIFORM;this.c=c;this.cur=0;this.an=0;
+    const p=new ArrayBuffer(32);new Int32Array(p,0,4).set([nx,ny,nz,c.per?1:0]);new Float32Array(p,16,3).set([18*Math.SQRT2*c.cs*c.cs,c.force||0,c.drag||0]);new Int32Array(p,28,1)[0]=(c.modes||[]).length/8;
+    this.par=this.buf(32,N|W,p);this.F=[this.buf(76*n,S|R),this.buf(76*n,S|R)];this.fl=this.buf(4*n,S|W,c.flag);const e=edges(c);this.ed=this.buf(e.byteLength,S|W,e);this.V=this.buf(16*n,S|R);this.po=this.buf(4*n,S|W,c.por);this.clk=this.buf(16,S|W);
+    this.A=this.buf(24*n,S|R|W);this.look=this.buf(64,N|W);this.ns=ny*nz+nx*nz+nx*ny;this.sl=this.buf(16*this.ns,S|R);
+    this.bF=[0,1].map(i=>this.bind('flow',[this.par,this.F[i],this.F[1-i],this.fl,this.ed,this.V,this.po,this.clk]));this.bT=this.bind('tick',[this.clk]);this.bA=this.bind('acc',[this.par,this.V,this.A]);this.bS=this.bind('slice',[this.par,this.look,this.V,this.A,this.sl]);
+    const en=this.d.createCommandEncoder(),q=en.beginComputePass();q.setPipeline(this.pipe.init);q.setBindGroup(0,this.bind('init',[this.par,this.F[0],this.V,this.fl,this.ed]));this.disp(q);q.end();this.d.queue.submit([en.finish()]);this.stage=[]}
+  disp(q){const c=this.c;q.dispatchWorkgroups(Math.ceil(c.nx/32),Math.ceil(c.ny/2),Math.ceil(c.nz/2))}
+  setLists(cells,links){const S=GPUBufferUsage.STORAGE,W=GPUBufferUsage.COPY_DST,R=GPUBufferUsage.COPY_SRC;this.cells=cells;this.links=links;this.oc=this.buf(16*Math.max(1,cells.length),S|R);this.ol=this.buf(4*links.length,S|R);
+    const a=this.buf(cells.byteLength,S|W,cells),b=this.buf(links.byteLength,S|W,links);this.bC=this.bind('cells',[this.V,a,this.oc]);this.bL=this.bind('links',[...this.F,b,this.ol])}
+  setParts(p){this.np=p.length/4;this.pb=this.buf(p.byteLength,GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC,p);this.bP=this.bind('parts',[this.par,this.look,this.V,this.A,this.pb,this.fl])}
+  step(m=1){const e=this.d.createCommandEncoder(),q=e.beginComputePass();for(let t=0;t<m;t++){q.setPipeline(this.pipe.flow);q.setBindGroup(0,this.bF[this.cur]);this.disp(q);this.cur^=1;q.setPipeline(this.pipe.tick);q.setBindGroup(0,this.bT);q.dispatchWorkgroups(1)}q.end();this.d.queue.submit([e.finish()])}
+  reset(){this.an=0;const e=this.d.createCommandEncoder();e.clearBuffer(this.A);this.d.queue.submit([e.finish()])}
+  accumulate(){const e=this.d.createCommandEncoder(),q=e.beginComputePass();q.setPipeline(this.pipe.acc);q.setBindGroup(0,this.bA);this.disp(q);q.end();this.d.queue.submit([e.finish()]);this.an++}
+  staging(size){let s=this.stage.find(s=>!s.busy&&s.size>=size);if(!s){s={size,b:this.buf(size,GPUBufferUsage.MAP_READ|GPUBufferUsage.COPY_DST)};this.stage.push(s)}s.busy=true;return s}
+  async read(o){const d=this.d,S=o.spawn,k=new ArrayBuffer(64),avg=o.avg&&this.an?1:0,an=this.an;new Int32Array(k,0,4).set([...o.planes,avg]);new Float32Array(k,16).set([1/Math.max(1,this.an),o.m,this.seed=((this.seed||0)+1)%60000,S[6],S[0],S[1],S[2],0,S[3],S[4],S[5],0]);d.queue.writeBuffer(this.look,0,k);
+    const e=d.createCommandEncoder(),q=e.beginComputePass(),go=(p,b,...n)=>{q.setPipeline(this.pipe[p]);q.setBindGroup(0,b);q.dispatchWorkgroups(...n)};
+    go('slice',this.bS,64,Math.ceil(this.ns/4096));if(this.cells.length)go('cells',this.bC,Math.ceil(this.cells.length/64));if(this.links.length)go('links',this.bL,Math.ceil(this.links.length/64));go('parts',this.bP,Math.ceil(this.np/64));q.end();
+    const a=16*this.ns,b=16*this.cells.length,c=4*this.links.length,g=16*this.np,s=this.staging(a+b+c+g);e.copyBufferToBuffer(this.sl,0,s.b,0,a);if(b)e.copyBufferToBuffer(this.oc,0,s.b,a,b);if(c)e.copyBufferToBuffer(this.ol,0,s.b,a+b,c);e.copyBufferToBuffer(this.pb,0,s.b,a+b+c,g);d.queue.submit([e.finish()]);
+    try{await s.b.mapAsync(GPUMapMode.READ);const r=s.b.getMappedRange(),f=(o,l)=>new Float32Array(r.slice(o,o+l)),out={slices:f(0,a),cells:f(a,b),links:f(a+b,c),parts:f(a+b+c,g),an};s.b.unmap();return out}catch(x){return null}finally{s.busy=false}}
+  async full(avg){const n=this.n,use=avg&&this.an,w=use?6:4,q=use?1/this.an:1,s=this.staging(4*w*n),e=this.d.createCommandEncoder();e.copyBufferToBuffer(use?this.A:this.V,0,s.b,0,4*w*n);this.d.queue.submit([e.finish()]);
+    try{await s.b.mapAsync(GPUMapMode.READ);const r=new Float32Array(s.b.getMappedRange()),o=new Float32Array(6*n);if(use)for(let i=0;i<6*n;i++)o[i]=r[i]*q;else for(let k=0;k<n;k++){const j=4*k,i=6*k,v=r[j]**2+r[j+1]**2+r[j+2]**2;o[i]=r[j];o[i+1]=r[j+1];o[i+2]=r[j+2];o[i+3]=r[j+3];o[i+4]=Math.sqrt(v);o[i+5]=v}s.b.unmap();return o}catch(x){return null}finally{s.busy=false}}
+  async done(){await this.d.queue.onSubmittedWorkDone()}
+  destroy(){if(this.all&&!this.dead){this.dead=true;this.all.forEach(b=>b.destroy());this.all=[]}}
+}
+
+/* the processor version, run in a worker so that the page stays smooth */
+class WorkSim{constructor(c,src){this.kind='cpu';const b=URL.createObjectURL(new Blob([src+`
+let S=null;onmessage=e=>{const{id,op,a}=e.data;let r=null;if(op=='load')S=new CpuSim(a);else if(op=='step')S.step(a);else if(op=='lists')S.setLists(...a);else if(op=='parts')S.setParts(a);else if(op=='acc')S.accumulate();else if(op=='reset')S.reset();else if(op=='read')r=S.read(a);else if(op=='full')r=S.full(a);postMessage({id,r},r?(r.buffer?[r.buffer]:[r.slices.buffer,r.cells.buffer,r.links.buffer,r.parts.buffer]):[])};`],{type:'text/javascript'}));
+    this.w=new Worker(b);this.id=0;this.wait=new Map();this.w.onmessage=e=>{const f=this.wait.get(e.data.id);this.wait.delete(e.data.id);f&&f(e.data.r)};this.load(c)}
+  ask(op,a){return new Promise(f=>{const id=++this.id;this.wait.set(id,f);this.w.postMessage({id,op,a})})}
+  load(c){this.c=c;this.n=c.nx*c.ny*c.nz;this.an=0;this.ask('load',c)}
+  setLists(a,b){this.cells=a;this.links=b;this.ask('lists',[a,b])}setParts(p){this.ask('parts',p)}step(m){this.last=this.ask('step',m)}accumulate(){this.an++;this.ask('acc')}reset(){this.an=0;this.ask('reset')}read(o){return this.ask('read',o)}full(a){return this.ask('full',a)}
+  done(){return this.last}destroy(){this.w.terminate();for(const f of this.wait.values())f(null);this.wait.clear()}}
+
+/* ---------- gusts: waves that travel in with the wind. Each has no net flow through the inlet and no divergence ----------
+   s = speed fluctuation along the wind (lattice units); sizes run from 5 cells up to the tunnel's own size, with the usual -5/3 fall in energy */
+function gusts(ny,nz,s,uc,top,seed=7){const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},m=[],lo=5,hi=Math.max(8,Math.min(top,Math.max(ny,2*nz)*.9));let e=0;
+  for(let i=0;i<NMODE;i++){const L=hi*(lo/hi)**((i+.5*R())/NMODE),K=2*Math.PI/L,th=2*Math.PI*R(),cz=2*R()-1,sz=Math.sqrt(1-cz*cz);let ky=2*Math.PI/ny*Math.round(K*sz*Math.sin(th)*ny/2/Math.PI),kz=K*cz;if(!ky)ky=2*Math.PI/ny*(R()<.5?1:-1);const kx=K*sz*Math.cos(th),k2=kx*kx+ky*ky+kz*kz;
+    let a=[R()-.5,.8*(R()-.5),.6*(R()-.5)];const d=(a[0]*kx+a[1]*ky+a[2]*kz)/k2;a=[a[0]-d*kx,a[1]-d*ky,a[2]-d*kz];const l=Math.hypot(...a)||1,A=L**(1/3);a=a.map(v=>v/l*A);e+=a[0]**2/2;m.push([ky,kz,6.283*R(),kx*uc,...a,0])}
+  const g=s/Math.sqrt(e||1);return Float32Array.from(m.flatMap(q=>[q[0],q[1],q[2],-q[3],q[4]*g,q[5]*g,q[6]*g,0]))}
+
+/* wall links of the buildings, for the loads: every value that runs from an air cell into a solid one. owner[k] = building number, 255 = none */
+function wallLinks(c,owner,faceOf){const{nx,ny,nz}=c,a=nx*ny,n=a*nz,at=[],info=[];
+  for(let z=0;z<nz;z++)for(let y=1;y<ny-1;y++)for(let x=1;x<nx-1;x++){const k=z*a+y*nx+x;if(c.flag[k]==0||c.flag[k]&1)continue;
+    for(let i=1;i<19;i++){const d=DIRS[i],Z=z+d[2];if(Z<0||Z>=nz)continue;const q=Z*a+(y+d[1])*nx+x+d[0];if(!(c.flag[q]&1))continue;const X=x+.5+.5*d[0],Y=y+.5+.5*d[1],H=z+.5+.5*d[2];at.push(i*n+k);info.push(d[0],d[1],d[2],W19[i],X,Y,H,faceOf?faceOf(X,Y,H,d,owner[q]):0)}}
+  return{at:Uint32Array.from(at),info:Float32Array.from(info)}}
+/* {fx, fy, fz} of all links together, lattice units */
+function sumLinks(info,w){let x=0,y=0,z=0;for(let j=0,o=0;j<w.length;j++,o+=8){const a=2*(w[j]-info[o+3]);x+=a*info[o];y+=a*info[o+1];z+=a*info[o+2]}return{x,y,z}}
+
+/* ---------- checks with a known answer ---------- */
+const CHECKS={
+  /* laminar flow between two plates: u(z) = F z (H - z) / 2 nu */
+  async plates(make){const nx=8,ny=8,H=20,nz=H+2,n=nx*ny*nz,tau0=.8,nu=(tau0-.5)/3,um=.05,force=8*nu*um/(H*H),s0=new Uint8Array(n);for(let k=0;k<nx*ny;k++)s0[k]=s0[n-1-k]=1;
+    const c={nx,ny,nz,tau0,cs:0,prof:new Float32Array(nz),per:true,force};c.flag=flagsOf(c,s0);const s=make(c);for(let i=0;i<30;i++)s.step(150);await s.done?.();const v=await s.full(false);s.destroy?.();let e=0,a=0;for(let z=0;z<H;z++){const h=z+.5,u=force*h*(H-h)/(2*nu),w=v[6*((z+1)*nx*ny+3*nx+3)];e+=(w-u)**2;a+=u*u}return Math.sqrt(e/a)},
+  /* graphics card against processor: a small gusty case with a block and a porous screen. Largest speed difference as a share of the wind */
+  pairCase(){const nx=48,ny=32,nz=24,n=nx*ny*nz,s0=new Uint8Array(n),por=new Float32Array(n),prof=Float32Array.from({length:nz},(_,z)=>.1*((z+.5)/nz)**.16);for(let z=0;z<8;z++)for(let y=12;y<20;y++)for(let x=18;x<26;x++)s0[(z*ny+y)*nx+x]=1;for(let z=0;z<6;z++)for(let y=8;y<24;y++)por[(z*ny+y)*nx+12]=1.5;const c={nx,ny,nz,tau0:.51,cs:.12,prof,por,drag:.01,modes:gusts(ny,nz,.01,.08,20)};c.flag=flagsOf(c,s0);return c},
+  async pair(A,B){const a=A(CHECKS.pairCase()),b=B(CHECKS.pairCase());a.step(150);b.step(150);const p=await a.full(false),q=await b.full(false);let m=0;for(let i=0;i<p.length;i++)if(i%6<3)m=Math.max(m,Math.abs(p[i]-q[i]));a.destroy?.();b.destroy?.();return m/.1},
+  /* a sphere in slow flow, Reynolds number 100: drag coefficient 1.09 (Clift, Grace and Weber) */
+  async sphere(make,tell=()=>{},D=12){const nx=10*D,ny=7*D,nz=7*D,n=nx*ny*nz,U=.08,s0=new Uint8Array(n),cx=3.5*D,cy=ny/2,cz=nz/2;let ar=0;for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)if(Math.hypot(x+.5-cx,y+.5-cy,z+.5-cz)<D/2)s0[(z*ny+y)*nx+x]=1;
+    const c={nx,ny,nz,tau0:.5+3*U*D/100,cs:0,prof:new Float32Array(nz).fill(U)};c.flag=flagsOf(c,s0);const s=make(c),L=wallLinks(c,s0);s.setLists(new Uint32Array(1),L.at);s.setParts(new Float32Array(4));const o={planes:[1,1,1],m:0,spawn:[1,1,1,2,2,2,100]};let cd=0,q=0;const T=Math.round(26*D/U/20);
+    for(let i=0;i<20;i++){s.step(T);const r=await s.read(o);if(i>=17){cd+=sumLinks(L.info,r.links).x/(.5*U*U*Math.PI*D*D/4);q++}await tell((i+1)/20)}s.destroy?.();return cd/q}
+};
+</script>
+<script>
+/* ============================================================================
+   EUROCODE: wind on a rectangular building to BS EN 1991-1-4:2005+A1:2010 with
+   its UK National Annex. Kept apart from the solver, so neither adjusts the
+   other. Chart values were read from Figures NA.7 and NA.8 as numbers.
+   ========================================================================== */
+const EC=(()=>{
+  const DS=[.1,.2,.4,.7,1,2,4,7,10,20,40,70,100],DT=[.1,.2,.4,.7,1,2,3,5,7,10,14,20];
+  /* Figure NA.7: height at which the exposure factor is 4.2, 4.1, 4.0 ..., one row per distance to the shore (km) */
+  const E7=[[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.46,19.96,16.82,13.82,11.68,9.81,8.18,6.84,5.7,4.74,3.95,3.29,2.72,2.27],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.46,19.96,16.82,13.82,11.68,9.81,8.18,6.84,5.7,4.74,4.03,3.57,3.05,2.64,2.3],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.46,19.96,16.82,13.82,11.68,9.81,8.18,7.0,6.13,5.34,4.63,4.07,3.46,3.01,2.6,2.22],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.46,19.96,16.82,13.82,11.68,10.25,8.93,7.78,6.83,5.93,5.11,4.48,3.8,3.3,2.85,2.43,2.07],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.46,19.96,16.82,14.11,12.5,10.95,9.53,8.3,7.28,6.31,5.43,4.75,4.02,3.49,3.0,2.57,2.18],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,34.41,28.54,23.76,21.05,18.7,16.07,14.12,12.36,10.73,9.32,8.16,7.05,6.04,5.28,4.46,3.85,3.3,2.82,2.39,2.02],[173.14,135.68,104.77,81.12,64.41,51.64,42.02,35.71,31.32,27.26,23.86,21.04,18.09,15.78,13.79,11.97,10.38,9.05,7.8,6.68,5.81,4.91,4.22,3.61,3.07,2.6,2.19],[173.14,135.68,104.77,81.12,64.41,52.58,45.24,39.49,34.54,30.17,26.07,22.96,19.78,17.15,14.98,12.99,11.26,9.79,8.42,7.2,6.25,5.28,4.52,3.85,3.28,2.76,2.32],[173.14,135.68,104.77,81.12,65.38,55.98,48.03,42.11,36.57,31.93,27.55,24.21,20.88,18.05,15.76,13.65,11.83,10.26,8.81,7.54,6.53,5.52,4.71,4.01,3.4,2.87,2.41],[173.14,135.91,104.77,87.7,74.16,63.22,53.96,47.41,41.11,35.39,30.78,26.7,23.08,19.83,17.29,14.93,12.93,11.18,9.57,8.2,7.07,5.99,5.09,4.32,3.65,3.07,2.57,2.13],[173.14,142.82,118.4,99.64,84.12,71.4,60.63,52.64,45.31,39.06,33.93,29.28,25.37,21.69,18.84,16.18,14.02,12.09,10.33,8.86,7.58,6.45,5.46,4.62,3.9,3.27,2.73,2.26],[189.43,159.01,132.02,110.45,93.13,78.77,66.6,57.17,49.14,42.19,36.53,31.42,27.28,23.25,20.08,17.14,14.84,12.79,10.92,9.38,7.97,6.82,5.75,4.87,4.09,3.43,2.85,2.36],[170.27,141.51,117.95,99.36,83.86,70.71,60.32,51.77,44.29,38.3,32.81,28.52,24.3,20.84,17.7,15.33,13.22,11.28,9.69,8.2,7.04,5.94,5.03,4.21,3.53,2.93,2.42]];
+  /* Figure NA.8: height at which the town correction is 1.00, 0.98, 0.96 ..., one row per distance into town (km) */
+  const E8=[[3.83,3.4,3.03,2.74,2.49,2.22],[6.3,5.5,4.85,4.25,3.79,3.33,2.96,2.62,2.37,2.1],[10.64,9.04,7.83,6.67,5.81,5.01,4.41,3.83,3.41,2.97,2.62,2.3,2.06],[16.14,13.47,11.47,9.57,8.18,6.95,6.04,5.17,4.53,3.89,3.4,2.95,2.63,2.31,2.03],[20.89,17.27,14.53,11.98,10.15,8.54,7.35,6.25,5.4,4.61,3.99,3.44,3.05,2.67,2.32,2.01],[33.62,27.32,22.5,18.33,15.3,12.64,10.63,8.93,7.52,6.33,5.39,4.59,4.01,3.47,2.97,2.56,2.22],[43.61,35.19,28.68,23.27,19.31,15.79,13.11,10.92,9.09,7.59,6.39,5.4,4.67,4.01,3.4,2.92,2.52,2.2],[59.39,47.6,38.39,31.06,25.62,20.73,16.96,13.97,11.47,9.48,7.89,6.6,5.65,4.8,4.03,3.42,2.93,2.55,2.2],[71.97,57.55,46.15,37.33,30.62,24.65,20.03,16.38,13.35,10.96,9.04,7.53,6.38,5.38,4.49,3.78,3.22,2.79,2.4,2.07],[87.43,69.75,55.72,44.92,36.75,29.46,23.8,19.27,15.65,12.75,10.43,8.64,7.25,6.05,5.02,4.2,3.56,3.06,2.61,2.24],[103.71,82.85,66.05,53.13,43.36,34.68,27.9,22.4,18.15,14.7,11.93,9.82,8.17,6.73,5.57,4.63,3.9,3.33,2.82,2.42,2.08],[120.99,96.76,77.05,61.73,50.21,40.13,32.26,25.67,20.78,16.72,13.48,11.05,9.1,7.41,6.12,5.05,4.23,3.56,3.02,2.59,2.23]];
+  const ZA=[3.6,5.6,9.0,13.5,17.1,27.3,41.9,57.8,70.8,101.2,141.4,189.7,300];                    // lower edge of zone A, m, per distance to the shore
+  /* Table NA.3: size factor, rows b + h, columns z - hdis = 6, 10, 30, 50, 200 m, each for zones A, B, C */
+  const BH=[5,10,20,30,40,50,70,100,150,200,300],ZH=[6,10,30,50,200],CS=[
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],[.95,.94,.88,.95,.95,.90,.96,.96,.93,.97,.96,.94,.98,.97,.97],[.93,.91,.84,.93,.92,.87,.95,.94,.90,.95,.95,.92,.96,.96,.95],
+    [.91,.89,.81,.92,.91,.84,.94,.93,.88,.94,.93,.90,.96,.95,.93],[.90,.88,.79,.91,.89,.82,.93,.91,.86,.93,.92,.88,.95,.94,.92],[.89,.86,.77,.90,.88,.80,.92,.90,.85,.92,.91,.87,.94,.94,.91],
+    [.87,.84,.74,.88,.86,.77,.90,.89,.83,.91,.90,.85,.93,.92,.90],[.85,.82,.71,.86,.84,.74,.89,.87,.80,.90,.88,.82,.92,.91,.88],[.83,.80,.67,.84,.82,.71,.87,.85,.77,.88,.86,.79,.90,.89,.85],
+    [.81,.78,.65,.83,.80,.69,.85,.83,.74,.86,.84,.77,.89,.88,.83],[.79,.75,.62,.80,.77,.65,.83,.80,.71,.84,.82,.73,.87,.85,.80]];
+  /* SCI P394 Table 5.2: dynamic factor, rows h, columns h/b = 0.25, 0.5, 1, 2, 5, 10; structural damping 0.05 and 0.08 */
+  const HD=[10,20,30,40,50,60,70,80,90,100],HB=[.25,.5,1,2,5,10],CD={.05:[[1.020,1.036,1.054,1.079,1.118,1.149],[1.009,1.024,1.046,1.076,1.126,1.164],[1.011,1.020,1.044,1.078,1.135,1.177],[1.013,1.023,1.043,1.081,1.144,1.189],[1.016,1.027,1.046,1.084,1.152,1.199],[1.018,1.030,1.052,1.087,1.159,1.208],[1.020,1.033,1.057,1.095,1.165,1.215],[1.022,1.037,1.062,1.102,1.172,1.222],[1.023,1.039,1.067,1.109,1.183,1.232],[1.025,1.042,1.071,1.116,1.192,1.243]],
+    .08:[[1.009,1.022,1.039,1.058,1.089,1.111],[1.005,1.010,1.027,1.050,1.087,1.113],[1.007,1.012,1.022,1.047,1.089,1.118],[1.008,1.014,1.025,1.047,1.092,1.123],[1.010,1.017,1.029,1.049,1.095,1.128],[1.011,1.019,1.032,1.055,1.098,1.133],[1.012,1.021,1.036,1.060,1.105,1.137],[1.013,1.023,1.039,1.065,1.112,1.145],[1.015,1.025,1.042,1.070,1.119,1.153],[1.016,1.026,1.045,1.074,1.126,1.161]]};
+  const DIR=[.78,.73,.73,.74,.73,.80,.85,.93,1,.99,.91,.82];                  // Table NA.1: 0, 30, ... 330 degrees
+  /* linear interpolation in a rising list, held at the ends; f changes the scale */
+  const find=(l,v,f=x=>x)=>{const n=l.length;if(v<=l[0])return[0,0];if(v>=l[n-1])return[n-2,1];let i=0;while(l[i+1]<v)i++;return[i,(f(v)-f(l[i]))/(f(l[i+1])-f(l[i]))]};
+  const mix=(a,b,t)=>a+(b-a)*t,lg=Math.log;
+  const contour=(row,top,step,z)=>{const n=row.length;if(z>=row[0])return top;if(z<=row[n-1])return top-step*(n-1);let i=0;while(row[i+1]>z)i++;return top-step*(i+(lg(row[i])-lg(z))/(lg(row[i])-lg(row[i+1])))};
+  const ce=(z,d)=>{z=Math.min(200,Math.max(2,z));const[i,t]=find(DS,d,lg),v=j=>contour(E7[j],j==12?4.1:4.2,.1,z);return mix(v(i),v(i+1),t)};
+  const ceT=(z,d)=>{if(d<.1)return 1;z=Math.max(2,z);const[i,t]=find(DT,d,lg),v=j=>contour(E8[j],1,.02,z);return Math.min(1,mix(v(i),v(i+1),t))};
+  const zone=(z,o)=>{if(o.town&&o.into>=.1&&ceT(z,o.into)<1)return'C';const[i,t]=find(DS,o.shore,lg);return z>Math.exp(mix(lg(ZA[i]),lg(ZA[i+1]),t))?'A':'B'};
+  const cs=(bh,z,k)=>{const[i,t]=find(BH,bh),[j,u]=find(ZH,z),c='ABC'.indexOf(k),v=(a,b)=>CS[a][3*b+c];return mix(mix(v(i,j),v(i+1,j),t),mix(v(i,j+1),v(i+1,j+1),t),u)};
+  const cd=(h,b,damp)=>{const T=CD[damp];if(!T)return 1;const[i,t]=find(HD,h),[j,u]=find(HB,h/b);return Math.max(1,mix(mix(T[i][j],T[i+1][j],t),mix(T[i][j+1],T[i+1][j+1],t),u))};
+  /* o: {vmap, alt, dir (-1 = all), shore, town, into, hdis, damp, qp (Pa, optional: used directly)}; b across the wind, d along it, h high (m) */
+  function run(o,b,d,h){const z=Math.max(h-Math.min(o.town?o.hdis:0,.6*h),2),hd=h/d,r={z};
+    r.calt=1+.001*o.alt*(.6*h>10?(10/(.6*h))**.2:1);r.cdir=o.dir<0?1:DIR[o.dir];r.ce=ce(z,o.shore);r.ceT=o.town?ceT(z,o.into):1;
+    r.vb=o.vmap*r.calt*r.cdir;r.qp=o.qp>0?o.qp:.613*r.vb**2*r.ce*r.ceT;r.zone=zone(z,o);r.cs=cs(b+h,z,r.zone);r.cd=cd(h,b,o.damp);
+    r.net=hd>=1?1.1+.1243*lg(Math.min(hd,5)):hd>.25?1.1+.2164*lg(hd):.8;r.corr=hd<=1?.85:Math.min(1,.85+.15*(hd-1)/4);r.cf=r.net*r.corr;r.ok=hd<=5;
+    r.q=r.qp*r.cs*r.cd;r.F=r.q*r.cf*b*h;
+    const e=Math.min(b,2*h),[i,t]=find([.25,1,5],hd),D=mix([.7,.8,.8][i],[.7,.8,.8][i+1],t),E=mix([-.3,-.5,-.7][i],[-.3,-.5,-.7][i+1],t);
+    r.wall={D,E,side:strip(d,[[e/5,-1.2],[e,-.8],[1e9,-.5]])};                 // Table NA.4, zones A, B, C averaged along the side wall
+    r.roof=strip(d,[[e/10,-1.4],[e/2,-.7],[1e9,-.2]]);                         // Table NA.5, sharp eaves, zones G, H, I averaged along the wind
+    r.roofM=strip(d,[[e/10,-1.4],[e/2,-.7],[1e9,-.2]],1);                      // the same, times the distance from mid-depth
+    return r}
+  const strip=(d,l,arm)=>{let x=0,s=0;for(const[to,c]of l){const y=Math.min(d,to);if(y>x)s+=c*(y-x)*(arm?d/2-(x+y)/2:1);x=Math.max(x,y)}return s/d/(arm?d:1)};
+  return{run,ce,ceT,zone,DIR}})();
+</script>
+<script>
+const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),RAD=Math.PI/180;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const VER='1.0',VNAME='All Round',AIR=1.226,ULAT=.1,CS=.12,TAU=.5005,MAXB=16;
+const TERRAIN=[[.003,'Open sea or lake shore'],[.05,'Open country'],[.3,'Suburbs or woodland'],[1,'Town centre']];
+const ROOFS={flat:'Flat',duo:'Pitched, two slopes',mono:'Single slope',hip:'Hipped, four slopes',barrel:'Barrel',dome:'Dome',cone:'Cone',pyr:'Pyramid'};
+/* resistance of a screen from its open share: loss = pressure drop / (half density x speed squared). The same rule as the 2D app */
+const lossK=e=>{const k=x=>127.09*Math.exp(-7.05*x);return e>.694?.886*(1-e*e)/(e*e):e<.227?k(.227)*(.227/e)**2:k(e)};
+
+/* ---------- buildings. Metres, in the site's own axes; the whole site turns in the wind (M.turn) ----------
+   k 'p': a plan outline p with a base level z, a height h, and a roof that rises above h by `rise`. t > 0 keeps only that thickness at the top (a canopy)
+   k 's': a side profile p (along x, up) carried on for `len` metres across: this is how 2D Section shapes come in
+   x, y = position; a = its own turn in degrees; por = open share in % */
+const rect=(w,d)=>[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
+const ring=(w,d=w,n=48)=>Array.from({length:n},(_,i)=>{const a=(i+.5)*2*Math.PI/n;return[w/2*Math.cos(a),d/2*Math.sin(a)]});
+const bld=(p,h,o={})=>({k:'p',p,h,z:0,x:0,y:0,a:0,roof:'flat',rise:0,rd:0,t:0,por:0,...o});
+const ext=(p,len,o={})=>({k:'s',p,len,x:0,y:0,a:0,por:0,...o});
+const area=p=>p.reduce((a,q,i)=>{const r=p[(i+1)%p.length];return a+q[0]*r[1]-r[0]*q[1]},0)/2;
+const bounds=p=>{const x=p.map(q=>q[0]),y=p.map(q=>q[1]);return{x0:Math.min(...x),x1:Math.max(...x),y0:Math.min(...y),y1:Math.max(...y)}};
+const inside=(p,x,y)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],q=p[j];if((a[1]>y)!=(q[1]>y)&&x<(q[0]-a[0])*(y-a[1])/(q[1]-a[1])+a[0])c=!c}return c};
+const segD=(x,y,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy)};
+const edgeD=(p,x,y)=>{let d=1e9;for(let i=0;i<p.length;i++)d=Math.min(d,segD(x,y,p[i],p[(i+1)%p.length]));return d};
+function simple(p){const n=p.length,o=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(n<3||Math.abs(area(p))<.02)return false;for(let i=0;i<n;i++)for(let j=i+2;j<n;j++){if(i==0&&j==n-1)continue;const a=p[i],b=p[i+1],c=p[j],d=p[(j+1)%n];if(o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0)return false}return true}
+/* outline box in the building's own axes: width along x, depth across, base and top */
+const size=b=>{const e=bounds(b.p);return b.k=='p'?{...e,w:e.x1-e.x0,d:e.y1-e.y0,z0:b.z,z1:b.h+(b.roof=='flat'?0:b.rise)}:{x0:e.x0,x1:e.x1,y0:-b.len/2,y1:b.len/2,w:e.x1-e.x0,d:b.len,z0:Math.max(0,e.y0),z1:e.y1}};
+/* share of the roof's rise at a plan point */
+function lift(b,x,y,e=b._e||bounds(b.p)){if(b.roof=='flat'||!b.rise)return 0;let hx=(e.x1-e.x0)/2,hy=(e.y1-e.y0)/2,s=(x-(e.x0+e.x1)/2)/hx,t=(y-(e.y0+e.y1)/2)/hy;if(b.roof=='hip'?hx>hy:b.rd){[s,t]=[t,s];[hx,hy]=[hy,hx]}
+  switch(b.roof){case'mono':return(1+clamp(s,-1,1))/2;case'duo':return Math.max(0,1-Math.abs(s));case'hip':return Math.max(0,Math.min(1-Math.abs(s),(1-Math.abs(t))*hy/hx));case'barrel':return Math.max(0,1-s*s);case'dome':return Math.sqrt(Math.max(0,1-s*s-t*t));case'cone':return Math.max(0,1-Math.hypot(s,t));case'pyr':return Math.max(0,1-Math.max(Math.abs(s),Math.abs(t)))}return 0}
+const topAt=(b,x,y)=>b.h+(b.roof=='flat'?0:b.rise*lift(b,x,y));
+/* site axes <-> tunnel axes (the wind always blows along +x) */
+const spin=(p,a)=>{const c=Math.cos(a*RAD),s=Math.sin(a*RAD);return[p[0]*c-p[1]*s,p[0]*s+p[1]*c]};
+const place=b=>{const[cx,cy]=spin([b.x,b.y],M.turn),a=(M.turn+b.a)*RAD;return{cx,cy,c:Math.cos(a),s:Math.sin(a)}};
+const toT=(q,x,y)=>[q.cx+x*q.c-y*q.s,q.cy+x*q.s+y*q.c],toL=(q,x,y)=>{x-=q.cx;y-=q.cy;return[x*q.c+y*q.s,-x*q.s+y*q.c]};
+const corners=b=>b.k=='p'?b.p:[[size(b).x0,-b.len/2],[size(b).x1,-b.len/2],[size(b).x1,b.len/2],[size(b).x0,b.len/2]];
+const span=b=>{const q=place(b),e=bounds(corners(b).map(p=>toT(q,...p))),s=size(b);return{...e,z0:s.z0,z1:s.z1}};
+const union=l=>l.map(span).reduce((a,b)=>({x0:Math.min(a.x0,b.x0),x1:Math.max(a.x1,b.x1),y0:Math.min(a.y0,b.y0),y1:Math.max(a.y1,b.y1),z0:Math.min(a.z0,b.z0),z1:Math.max(a.z1,b.z1)}));
+
+/* ---------- examples ---------- */
+const at=(x,y,o)=>({...o,x,y}),box=(w,d,h,o)=>bld(rect(w,d),h,o),gable=(w,d,e,r,o)=>box(w,d,e,{roof:'duo',rise:r-e,...o});
+const LSH=[[-15,-15],[15,-15],[15,-3],[-3,-3],[-3,15],[-15,15]],CRT=[[-15,-15],[15,-15],[15,-8],[-7,-8],[-7,8],[15,8],[15,15],[-15,15]];
+/* a padel court, 20 x 10 m: glass and mesh ends 4 m high, side returns, under a canopy */
+const court=(roof,o={})=>[box(20.6,12,7.2,{roof,rise:roof=='flat'?0:1.8,rd:1,t:.4,nm:'Canopy',...o}),at(-10,0,box(.2,10,4,{nm:'End wall'})),at(10,0,box(.2,10,4,{nm:'End wall'})),
+  at(-8,-5,box(4,.2,4,{nm:'Side return'})),at(-8,5,box(4,.2,4,{nm:'Side return'})),at(8,-5,box(4,.2,4,{nm:'Side return'})),at(8,5,box(4,.2,4,{nm:'Side return'})),at(0,-5,box(12,.3,3,{por:60,nm:'Mesh fence'})),at(0,5,box(12,.3,3,{por:60,nm:'Mesh fence'}))];
+const EXS=[
+ ['Single buildings','Office block, 20 m cube',[box(20,20,20)],'Air spills over the roof and round both sides. The two streams roll up into a pair of vortices behind.'],
+ ['Single buildings','Tower, 60 m',[box(20,20,60)],'Fast high wind turns down the front face and sweeps the ground. Look at the pedestrian-level view.'],
+ ['Single buildings','Slab block, 50 m wide',[box(15,50,30)],'Broadside, the wake is long and wide. Turn the wind 90° and compare the push.'],
+ ['Single buildings','House, pitched roof',[gable(9,14,5,8.5)],'The windward slope is pushed or pulled depending on its pitch. The ridge is across the wind here.'],
+ ['Single buildings','House, hipped roof',[box(9,14,5,{roof:'hip',rise:3.5})],'Set the pitched house as a baseline, then load this one: sloping ends usually ease the uplift.'],
+ ['Single buildings','Long low shed',[gable(25,50,6,8.5)],'Most of the roof is under suction, strongest along the windward edge.'],
+ ['Single buildings','L-shaped block',[bld(LSH,18)],'Turn the wind to blow into the inside corner.'],
+ ['Single buildings','Courtyard block, open side',[bld(CRT,14)],'The courtyard is sheltered until the wind faces its open side.'],
+ ['Curved shapes','Round tower, 50 m',[bld(ring(20),50)],'Suction peaks at the sides, not the back.'],
+ ['Curved shapes','Dome, 30 m',[bld(ring(30),.5,{roof:'dome',rise:14.5})],'Air speeds up over the crown, so the top is pulled up.'],
+ ['Curved shapes','Silo with a cone roof',[bld(ring(10),15,{roof:'cone',rise:3})],'Try two or three side by side: use Duplicate.'],
+ ['Curved shapes','Barrel-roof hangar',[box(40,50,6,{roof:'barrel',rise:9})],'Compare its uplift with the long low shed.'],
+ ['Open structures','Padel court, flat canopy',court('flat'),'A canopy feels wind on both sides at once. The end walls are solid glass; the side fences are 60% open mesh.'],
+ ['Open structures','Padel court, pitched canopy',court('duo'),'The same court with a pitched canopy, ridge along the court. Turn the wind to 90° for the worst uplift on the slopes.'],
+ ['Open structures','Padel court, barrel canopy',court('barrel'),'The same court with a curved canopy. Set one roof as a baseline and compare.'],
+ ['Open structures','Grandstand roof',[ext([[-12,0],[12,0],[12,12]],50,{nm:'Seating'}),ext([[-4,16],[14,18],[14,19],[-4,17]],50,{nm:'Roof'})],'Wind collects under the roof when it blows into the open front.'],
+ ['Open structures','Bridge deck',[ext([[-9,9],[-6,7],[6,7],[9,9],[9,9.8],[-9,9.8]],60)],'Wind passes above and below. The deck can be pushed up or down.'],
+ ['Several buildings','Tower behind a low block',[at(-26,0,box(14,50,12)),at(6,0,box(16,30,60))],'The classic windy square: the tower turns fast wind down into the street between.',1],
+ ['Several buildings','Two towers with a gap',[at(0,-14,box(20,18,50)),at(0,14,box(20,18,50))],'Wind speeds up between them. Show the pedestrian-level view.'],
+ ['Several buildings','Street between two blocks',[at(-13,0,box(12,60,15)),at(13,0,box(12,60,15))],'A slow vortex fills the street. Air also escapes from both ends, which 2D cannot show.'],
+ ['Several buildings','Tower on a podium',[box(40,50,9),at(4,0,box(20,24,50))],'The podium catches the downwash before it reaches the pavement.',1],
+ ['Several buildings','City blocks',[-1,0,1].flatMap(i=>[-1,1].map(j=>at(i*34,j*17,box(24,24,16+6*((i+1)*2+(j>0))))))  ,'Wind channels along the streets. Turn the whole site to see it change.'],
+ ['Several buildings','Round tower among blocks',[at(6,0,bld(ring(18),45)),at(-26,-16,box(20,18,20)),at(-26,16,box(20,18,20)),at(32,-20,box(16,22,24)),at(32,20,box(16,22,24))],'Two blocks aim a jet at the tower.'],
+ ['Several buildings','Rows of houses',[-1,0,1].flatMap(i=>[-1,0,1].map(j=>at(i*20,j*15,gable(9,11,5,8.5)))),'The first row shelters the others. Click each house to see by how much.'],
+ ['Several buildings','Fence sheltering a house',[at(-14,0,box(.4,24,3,{por:50})),gable(9,12,5,8.5)],'Half-open fences often shelter a longer stretch than solid ones. Change the porosity.',1]];
+
+/* ---------- the model ---------- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+const M={b:clone(EXS[0][2]),k:0,name:EXS[0][1],U:10,z0:.05,turn:0,gust:1,det:'std',room:1,pr:[],ec:{vmap:22,alt:50,dir:-1,shore:50,town:false,into:2,hdis:0,damp:0,qp:0,set:false},fn:0,base:null};
+const cur=()=>M.b[M.k],many=()=>M.b.length>1,letter=k=>String.fromCharCode(65+k);
+const law=z=>Math.log((Math.max(z,0)+M.z0)/M.z0),windAt=z=>M.U*law(z)/law(10);
+const bName=k=>M.b[k].nm||(many()?'Building '+letter(k):'Building');
+
+/* ---------- faces: walls between sharp corners, the roof's slopes, the underside. Shallow bends (under 25 degrees) stay on one face ---------- */
+function groupEdges(p){const n=p.length,dir=i=>Math.atan2(p[(i+1)%n][1]-p[i][1],p[(i+1)%n][0]-p[i][0]),sharp=[];for(let i=0;i<n;i++){let d=dir(i)-dir((i+n-1)%n);d=Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));sharp.push(d>25*RAD)}
+  const s=sharp.indexOf(true),g=Array(n).fill(0);if(s<0)return{g,n:1};let c=-1;for(let j=0;j<n;j++){const i=(s+j)%n;if(sharp[i])c++;g[i]=c}return{g,n:c+1}}
+const roofParts=b=>b.roof=='duo'?2:b.roof=='hip'||b.roof=='pyr'?4:1;
+function roofPart(b,x,y){if(roofParts(b)==1)return 0;const e=b._e,hx=(e.x1-e.x0)/2,hy=(e.y1-e.y0)/2;let s=(x-(e.x0+e.x1)/2)/hx,t=(y-(e.y0+e.y1)/2)/hy;if(b.roof=='duo')return(b.rd?t:s)<0?0:1;
+  const r=b.roof=='pyr'?1:hx>hy?hx/hy:hy/hx;return(b.roof=='hip'&&hx>hy?(1-Math.abs(t))<(1-Math.abs(s))*r:b.roof=='hip'?!((1-Math.abs(s))<(1-Math.abs(t))*r):Math.abs(t)>Math.abs(s))?(t<0?2:3):(s<0?0:1)}
+/* prepares a building for the solver and the picture: its placing, faces and outward normals in tunnel axes */
+function prep(b){b._e=bounds(b.p);b._q=place(b);const G=groupEdges(b.p),o=Math.sign(area(b.p)),p=b.p,n=p.length,F=[],q=b._q,rot=(x,y,z)=>[x*q.c-y*q.s,x*q.s+y*q.c,z];b._g=G;b._o=o;
+  const nor=i=>{const a=p[i],c=p[(i+1)%n],l=Math.hypot(c[0]-a[0],c[1]-a[1])||1;return[o*(c[1]-a[1])/l,-o*(c[0]-a[0])/l,l]};b._n=p.map((_,i)=>nor(i));
+  for(let g=0;g<G.n;g++){let x=0,y=0,l=0,k=0;b._n.forEach((v,i)=>{if(G.g[i]==g){x+=v[0]*v[2];y+=v[1]*v[2];l+=v[2];k++}});const f=Math.hypot(x,y)/l;F.push({t:b.k=='p'?'wall':'edge',flat:f>.97,n:f>.3?(b.k=='p'?rot(x/l/f,y/l/f,0):rot(x/l/f,0,y/l/f)):null})}
+  if(b.k=='p'){const r=roofParts(b);for(let i=0;i<r;i++)F.push({t:'roof',flat:!/barrel|dome|cone/.test(b.roof),i});if(b.z>0||b.t)F.push({t:'under',flat:true,n:[0,0,-1]})}else F.push({t:'end',flat:true,n:rot(0,-1,0)},{t:'end',flat:true,n:rot(0,1,0)});
+  const wn=v=>v[0]<-.8?'Windward':v[0]>.8?'Leeward':v[0]<-.25?'Windward side':v[0]>.25?'Leeward side':'Side';
+  F.forEach(f=>{f.name=f.t=='roof'?(roofParts(b)>1?'Roof slope':'Roof'):f.t=='under'?'Underside':!f.n?'Curved wall':f.t=='edge'&&Math.abs(f.n[2])>.35?(f.n[2]>0?'Top':'Underside'):wn(f.n)+(f.flat?' wall':' curve')});
+  b._f=F;return b}
+const roofN=(b,x,y)=>{const e=.02,q=b._q,gx=(topAt(b,x+e,y)-topAt(b,x-e,y))/(2*e),gy=(topAt(b,x,y+e)-topAt(b,x,y-e))/(2*e),l=Math.hypot(gx,gy,1),c=v=>clamp(v,-20,20),X=-c(gx)/l,Y=-c(gy)/l;return[X*q.c-Y*q.s,X*q.s+Y*q.c,1/l]};
+/* which face a wall link crosses: the nearest one that looks towards the air */
+function faceAt(b,X,Y,Z,d,dx){const[x,y]=toL(b._q,X,Y),G=b._g,p=b.p,m=p.length,L=Math.hypot(...d),q=b._q;let best=0,d0=1e9;const lx=(d[0]*q.c+d[1]*q.s)/L,ly=(-d[0]*q.s+d[1]*q.c)/L,lz=d[2]/L,tryF=(f,dist,c)=>{const s=dist/dx+.9*(1+c);if(s<d0){d0=s;best=f}};
+  if(b.k=='p'){for(let i=0;i<m;i++)tryF(G.g[i],segD(x,y,p[i],p[(i+1)%m]),lx*b._n[i][0]+ly*b._n[i][1]);const n=roofN(b,x,y),r=G.n+roofPart(b,x,y),top=topAt(b,x,y);tryF(r,Math.abs(Z-top)*n[2],(d[0]*n[0]+d[1]*n[1]+d[2]*n[2])/L);if(b.z>0||b.t)tryF(b._f.length-1,Math.abs(Z-(b.t?Math.max(b.z,top-Math.max(b.t,dx)):b.z)),-lz)}
+  else{for(let i=0;i<m;i++)tryF(G.g[i],segD(x,Z,p[i],p[(i+1)%m]),lx*b._n[i][0]+lz*b._n[i][1]);tryF(G.n,Math.abs(y+b.len/2),-ly);tryF(G.n+1,Math.abs(y-b.len/2),ly)}
+  return best}
+
+/* ---------- drawn surface: triangles about one cell in size, each corner knowing its face ---------- */
+function earcut(p){p=area(p)<0?p.slice().reverse():p.slice();const o=[],c=(a,b,d)=>(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);let guard=0;while(p.length>3&&guard++<3000){let cut=-1;for(let i=0;i<p.length;i++){const a=p[(i+p.length-1)%p.length],b=p[i],d=p[(i+1)%p.length];if(c(a,b,d)<=1e-9){if(Math.abs(c(a,b,d))<1e-9){cut=-2-i;break}continue}if(p.some(v=>v!=a&&v!=b&&v!=d&&c(a,b,v)>1e-9&&c(b,d,v)>1e-9&&c(d,a,v)>1e-9))continue;cut=i;break}
+    if(cut==-1)break;if(cut<-1){p.splice(-2-cut,1);continue}o.push([p[(cut+p.length-1)%p.length],p[cut],p[(cut+1)%p.length]]);p.splice(cut,1)}if(p.length==3)o.push(p);return o}
+const halfCut=(p,f)=>{const o=[];p.forEach((a,i)=>{const b=p[(i+1)%p.length],u=f(a),v=f(b);if(u>=0)o.push(a);if(u*v<0){const t=u/(u-v);o.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}});return o};
+function roofRegions(b){const e=b._e,cx=(e.x0+e.x1)/2,cy=(e.y0+e.y1)/2,hx=(e.x1-e.x0)/2,hy=(e.y1-e.y0)/2,S=p=>(p[0]-cx)/hx,T=p=>(p[1]-cy)/hy;if(b.roof=='duo'){const f=b.rd?T:S;return[halfCut(b.p,p=>-f(p)),halfCut(b.p,f)]}
+  if(b.roof!='hip'&&b.roof!='pyr')return[b.p];const rx=b.roof=='pyr'?1:hx>hy?hx/hy:1,ry=b.roof=='pyr'?1:hx>hy?1:hy/hx,g=p=>(1-Math.abs(S(p)))*rx-(1-Math.abs(T(p)))*ry,o=[];
+  for(const i of[-1,1])for(const j of[-1,1]){const q=halfCut(halfCut(b.p,p=>i*S(p)),p=>j*T(p));if(q.length>2)for(const s of[-1,1]){const r=halfCut(q,p=>s*((1-i*S(p))*rx-(1-j*T(p))*ry));if(r.length>2)o.push(r)}}return o}
+function mesh(b,step){const q=b._q,P=[],N=[],F=[],sm=Math.max(step,.02);const push=(tri,f,nf)=>{for(const v of tri){P.push(...v);N.push(...(nf?nf(v):[0,0,1]));F.push(f)}};
+  const split=(t,f)=>{const l=[0,1,2].map(i=>Math.hypot(t[i][0]-t[(i+1)%3][0],t[i][1]-t[(i+1)%3][1])),m=l.indexOf(Math.max(...l));if(l[m]<=sm*1.6)return f(t);const a=t[m],c=t[(m+1)%3],d=t[(m+2)%3],h=[(a[0]+c[0])/2,(a[1]+c[1])/2];split([a,h,d],f);split([h,c,d],f)};
+  const W=(x,y,z)=>[...toT(q,x,y),z],rot=(x,y,z)=>[x*q.c-y*q.s,x*q.s+y*q.c,z],n=b.p.length,g=b._g;
+  /* smooth normals round a curved face */
+  const en=(i,s)=>{const a=b._n[i],j=s<.5?(i+n-1)%n:(i+1)%n,c=b._n[j];if(g.g[j]!=g.g[i]||n<8)return[a[0],a[1]];const w=Math.abs(s-.5),x=a[0]*(1-w)+c[0]*w,y=a[1]*(1-w)+c[1]*w,l=Math.hypot(x,y);return[x/l,y/l]};
+  if(b.k=='p'){const low=(x,y)=>b.t?Math.max(b.z,topAt(b,x,y)-Math.max(b.t,.05)):b.z;
+    for(let i=0;i<n;i++){const a=b.p[i],c=b.p[(i+1)%n],L=b._n[i][2],nu=Math.max(1,Math.round(L/sm)),brk=b.roof=='flat'?nu:Math.max(nu,2*Math.ceil(nu/2)),nv=Math.max(1,Math.round((topAt(b,...a)-low(...a)||sm)/sm)),pt=(s,v)=>{const x=a[0]+(c[0]-a[0])*s,y=a[1]+(c[1]-a[1])*s,z0=low(x,y),z1=topAt(b,x,y);return[W(x,y,z0+(z1-z0)*v),rot(...en(i,s),0)]};
+      for(let u=0;u<brk;u++)for(let v=0;v<nv;v++){const A=pt(u/brk,v/nv),B=pt((u+1)/brk,v/nv),C=pt((u+1)/brk,(v+1)/nv),D=pt(u/brk,(v+1)/nv);for(const[z,m]of[A,B,C,A,C,D]){P.push(...z);N.push(...m);F.push(g.g[i])}}}
+    for(const r of roofRegions(b))for(const t of earcut(r)){const m=[0,1].map(k=>(t[0][k]+t[1][k]+t[2][k])/3),f=g.n+roofPart(b,...m),flat=b._f[f].flat?roofN(b,...m):null;split(t,s=>{for(const v of s){P.push(...W(...v,topAt(b,...v)));N.push(...(flat||roofN(b,...v)));F.push(f)}})}
+    if(b.z>0||b.t)for(const r of roofRegions(b))for(const t of earcut(r))split(t,s=>{for(const v of s){P.push(...W(...v,low(...v)));N.push(0,0,-1);F.push(b._f.length-1)}})}
+  else{const nl=Math.max(1,Math.round(b.len/sm));for(let i=0;i<n;i++){const a=b.p[i],c=b.p[(i+1)%n],nu=Math.max(1,Math.round(b._n[i][2]/sm)),pt=(s,v)=>{const m=en(i,s);return[W(a[0]+(c[0]-a[0])*s,-b.len/2+b.len*v,a[1]+(c[1]-a[1])*s),rot(m[0],0,m[1])]};
+      for(let u=0;u<nu;u++)for(let v=0;v<nl;v++){const A=pt(u/nu,v/nl),B=pt((u+1)/nu,v/nl),C=pt((u+1)/nu,(v+1)/nl),D=pt(u/nu,(v+1)/nl);for(const[z,m]of[A,B,C,A,C,D]){P.push(...z);N.push(...m);F.push(g.g[i])}}}
+    for(const t of earcut(b.p))split(t,s=>{for(const e of[0,1])for(const v of s){P.push(...W(v[0],(e-.5)*b.len,v[1]));N.push(...rot(0,e?1:-1,0));F.push(g.n+e)}})}
+  const A=new Float64Array(b._f.length);for(let i=0;i<F.length;i+=3){const o=3*i,u=[P[o+3]-P[o],P[o+4]-P[o+1],P[o+5]-P[o+2]],v=[P[o+6]-P[o],P[o+7]-P[o+1],P[o+8]-P[o+2]];A[F[i]]+=.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])}b._f.forEach((f,i)=>f.area=A[i]);
+  return{P:Float32Array.from(P),N:Float32Array.from(N),F}}
+/* sharp edges, for the outline drawn on top */
+function edgesOf(b){const q=b._q,o=[],n=b.p.length,g=b._g.g,W=(x,y,z)=>[...toT(q,x,y),z],line=(a,c)=>o.push([a,c]);const sharp=i=>g[(i+n-1)%n]!=g[i];
+  if(b.k=='p'){const low=(x,y)=>b.t?Math.max(b.z,topAt(b,x,y)-Math.max(b.t,.05)):b.z;for(let i=0;i<n;i++){const a=b.p[i],c=b.p[(i+1)%n],k=b.roof=='flat'?1:16;if(sharp(i))line(W(...a,low(...a)),W(...a,topAt(b,...a)));for(let j=0;j<k;j++){const u=[0,1].map(m=>a[m]+(c[m]-a[m])*j/k),v=[0,1].map(m=>a[m]+(c[m]-a[m])*(j+1)/k);line(W(...u,topAt(b,...u)),W(...v,topAt(b,...v)));line(W(...u,low(...u)),W(...v,low(...v)))}}
+    const R=roofRegions(b);if(R.length>1)for(const r of R)r.forEach((a,i)=>{const c=r[(i+1)%r.length],m=[(a[0]+c[0])/2,(a[1]+c[1])/2];if(edgeD(b.p,...m)>1e-6&&lift(b,...m)>.001){const e=b._e,on=Math.abs(m[0]-(e.x0+e.x1)/2)<1e-6||Math.abs(m[1]-(e.y0+e.y1)/2)<1e-6;if(b.roof=='duo'||!on||Math.abs(lift(b,...a)-lift(b,...c))<1e-6&&lift(b,...m)>.999*Math.max(...R.flat().map(p=>lift(b,...p))))line(W(...a,topAt(b,...a)),W(...c,topAt(b,...c)))}})}
+  else for(let i=0;i<n;i++){const a=b.p[i],c=b.p[(i+1)%n],y=b.len/2;if(sharp(i))line(W(a[0],-y,a[1]),W(a[0],y,a[1]));for(const s of[-y,y])line(W(a[0],s,a[1]),W(c[0],s,c[1]))}
+  return o}
+
+/* ---------- grid: sized from the buildings, so that a bigger one is not penalised for filling more of the tunnel ---------- */
+const DET={quick:['Quick',3e5],std:['Standard',1.2e6],fine:['Fine',2.5e6],vfine:['Very fine',5e6]},CPUN={quick:5e4,std:1e5,fine:2e5,vfine:4e5};
+function gridFor(gpu){const e=union(M.b),H=e.z1,Wd=e.y1-e.y0,Lx=e.x1-e.x0,P=Math.max(Math.min(H,1.25*Math.sqrt(H*Wd)),.35*Math.max(Wd,Lx)),r=M.room,up=3*P*r,dn=6*P*r,sd=2.5*P*r,tp=3*P*r,X=Lx+up+dn,Y=Wd+2*sd,Z=H+tp,N=gpu?Math.min(DET[M.det][1],(gpu.most||1e9)*.95):CPUN[M.det];let dx=Math.cbrt(X*Y*Z/N),x0=e.x0-up,y0=e.y0-sd;
+  /* the cell size is nudged by up to 6% so that the selected building is close to a whole number of cells each way, and the grid is lined up with its faces */
+  const b=cur(),s=span(b),l=[s.x1-s.x0,s.y1-s.y0,s.z1].filter(v=>v>1.5*dx);let best=1e9,d0=dx;for(let i=-24;i<=24;i++){const d=d0*(1+i*.0025);let q=Math.abs(i)*.002;for(const v of l)q+=Math.abs(v/d-Math.round(v/d))*d/v;if(q<best){best=q;dx=d}}
+  x0=s.x0-Math.round((s.x0-x0)/dx)*dx;y0=s.y0-Math.round((s.y0-y0)/dx)*dx;
+  const nx=Math.max(24,4*Math.round(X/dx/4)),ny=Math.max(12,2*Math.round(Y/dx/2)),nz=Math.max(10,2*Math.round(Z/dx/2));return{dx,nx,ny,nz,x0,y0,H,e,P}}
+/* solid cells, which building owns each, and resistance of porous ones */
+function voxels(G){const{nx,ny,nz,dx}=G,n=nx*ny*nz,s=new Uint8Array(n),own=new Uint8Array(n).fill(255),por=new Float32Array(n),pc=[];G.cellsIn=M.b.map(()=>0);
+  M.b.forEach((b,k)=>{const e=span(b),i0=Math.max(4,Math.floor((e.x0-G.x0)/dx)-1),i1=Math.min(nx-4,Math.ceil((e.x1-G.x0)/dx)+1),j0=Math.max(2,Math.floor((e.y0-G.y0)/dx)-1),j1=Math.min(ny-2,Math.ceil((e.y1-G.y0)/dx)+1),z1=Math.min(nz-3,Math.ceil(e.z1/dx)+1),z=size(b),q=b._q;
+    /* anything thinner than a cell is made one cell thick, so that no wall or roof can vanish */
+    const thinP=b.k=='p'&&Math.min(z.w,z.d)<1.15*dx,thinS=b.k=='s',t=b.t?Math.max(b.t,1.01*dx):0,C=b.por?lossK(b.por/100)/Math.max(1,Math.min(z.w,z.d)/dx):0;
+    for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){const[x,y]=toL(q,G.x0+(i+.5)*dx,G.y0+(j+.5)*dx);let lo,hi;
+      if(b.k=='p'){if(!(inside(b.p,x,y)||thinP&&edgeD(b.p,x,y)<=.5*dx-Math.min(z.w,z.d)*.5+1e-6&&x>=z.x0-.5*dx&&x<=z.x1+.5*dx&&y>=z.y0-.5*dx&&y<=z.y1+.5*dx))continue;hi=topAt(b,x,y);lo=t?Math.max(b.z,hi-t):b.z;if(hi-lo<1.01*dx&&lo>0){const m=(hi+lo)/2;lo=m-.505*dx;hi=m+.505*dx}}
+      else if(Math.abs(y)>b.len/2)continue;
+      for(let l=0;l<z1;l++){const Z=(l+.5)*dx;if(b.k=='p'?Z<lo||Z>=hi:!(inside(b.p,x,Z)||edgeD(b.p,x,Z)<.3*dx))continue;const c=(l*ny+j)*nx+i;if(b.por){if(!s[c]&&!por[c]){por[c]=C;own[c]=k;pc.push(c);G.cellsIn[k]++}}else if(!s[c]){s[c]=1;own[c]=k;por[c]=0;G.cellsIn[k]++}}}});
+  const pc2=pc.filter(c=>!s[c]);return{solid:s,own,por,pc:Uint32Array.from(pc2)}}
+</script>
+<script>
+/* ============================================================================
+   PICTURE: a small WebGL 2 renderer. Solid triangles for the buildings, painted
+   slices of the flow, and thick lines for everything else. x along the wind,
+   y across it, z up, in metres.
+   ========================================================================== */
+const V3={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]}};
+const cam={t:[0,0,8],yaw:-60,pitch:24,dist:120,fov:32};let W=1,H=1,D=1,VP=null,eye=[0,0,0],bas=null;
+function setCam(){const y=cam.yaw*RAD,p=cam.pitch*RAD,b=[Math.cos(p)*Math.cos(y),Math.cos(p)*Math.sin(y),Math.sin(p)];eye=V3.add(cam.t,V3.mul(b,cam.dist));const f=V3.mul(b,-1),r=[-Math.sin(y),Math.cos(y),0],u=V3.cross(r,f);bas={f,r,u};
+  const n=cam.dist*.02,z=cam.dist*12+2000,g=1/Math.tan(cam.fov*RAD/2),a=g*H/W,q=(z+n)/(n-z),w=2*z*n/(n-z),e=eye,R=[...r,-V3.dot(r,e)],U=[...u,-V3.dot(u,e)],F=[...f,-V3.dot(f,e)];
+  VP=new Float32Array(16);for(let c=0;c<4;c++){VP[4*c]=a*R[c];VP[4*c+1]=g*U[c];VP[4*c+2]=-q*F[c]+(c==3?w:0);VP[4*c+3]=F[c]}}
+/* metres to pixels; third value = distance in front of the eye */
+const proj=p=>{const m=VP,x=p[0],y=p[1],z=p[2],w=m[3]*x+m[7]*y+m[11]*z+m[15];return[(.5+.5*(m[0]*x+m[4]*y+m[8]*z+m[12])/w)*W,(.5-.5*(m[1]*x+m[5]*y+m[9]*z+m[13])/w)*H,w]};
+const ray=(x,y)=>{const g=Math.tan(cam.fov*RAD/2),a=(2*x/W-1)*g*W/H,b=(1-2*y/H)*g;return V3.norm([0,1,2].map(i=>bas.f[i]+a*bas.r[i]+b*bas.u[i]))};
+const onLevel=(x,y,z=0)=>{const d=ray(x,y);if(Math.abs(d[2])<1e-4)return null;const t=(z-eye[2])/d[2];return t>0&&t<cam.dist*14?V3.add(eye,V3.mul(d,t)):null};
+const pxPerM=p=>H/(2*Math.tan(cam.fov*RAD/2)*Math.max(.01,proj(p)[2]));
+
+let gl=null,pM,pS,pL,lutT,quad;
+function glInit(cv){gl=cv.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true});if(!gl)return false;
+  const mk=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;\n'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const n=gl.getActiveUniform(p,i).name;u[n]=gl.getUniformLocation(p,n)}return{p,u}};
+  pM=mk('layout(location=0)in vec3 a;layout(location=1)in vec3 n;layout(location=2)in float v;uniform mat4 m;out vec3 N;out vec3 P;out float T;void main(){N=n;P=a;T=v;gl_Position=m*vec4(a,1.);}',
+    'in vec3 N;in vec3 P;in float T;uniform vec3 eye;uniform vec4 col;uniform vec3 glow;uniform float mode;uniform float alpha;uniform sampler2D lut;out vec4 o;void main(){vec3 n=normalize(N);if(dot(n,eye-P)<0.)n=-n;float l=.62+.3*max(0.,dot(n,normalize(vec3(-.45,-.6,.75))))+.14*n.z;vec3 c=mode>.5?texture(lut,vec2(clamp(T,.002,.998),.5)).rgb*mix(1.,l,.45):col.rgb*l;float f=pow(1.-abs(dot(n,normalize(eye-P))),3.);c+=glow*f;o=vec4(c,1.)*alpha;}');
+  pS=mk('layout(location=0)in vec2 a;uniform mat4 m;uniform vec3 o0,ou,ov;out vec2 t;void main(){t=a;gl_Position=m*vec4(o0+a.x*ou+a.y*ov,1.);}','in vec2 t;uniform sampler2D im;uniform float alpha;out vec4 o;void main(){vec4 c=texture(im,t);if(c.a<.35)discard;o=vec4(c.rgb/c.a,1.)*alpha;}');
+  /* a thick line: one stretched square per segment. px = width, z = pull towards the eye, so that outlines sit on top of their faces */
+  pL=mk('layout(location=0)in vec2 a;layout(location=1)in vec3 p;layout(location=2)in vec4 c;layout(location=3)in vec3 q;layout(location=4)in vec4 d;uniform mat4 m;uniform vec2 sz;uniform float px,bias;out vec4 C;out float e;void main(){vec4 A=m*vec4(p,1.),B=m*vec4(q,1.);float nr=.001;if(A.w<nr&&B.w<nr){gl_Position=vec4(2.,2.,2.,1.);return;}if(A.w<nr)A=mix(B,A,(B.w-nr)/(B.w-A.w));if(B.w<nr)B=mix(A,B,(A.w-nr)/(A.w-B.w));vec2 u=(B.xy/B.w-A.xy/A.w)*sz;float l=length(u);u=l>1e-4?u/l:vec2(1.,0.);vec4 G=mix(A,B,a.x);G.xy+=vec2(-u.y,u.x)*a.y*(px+1.)/sz*G.w;G.z-=bias*G.w;C=mix(c,d,a.x);e=a.y;gl_Position=G;}',
+    'in vec4 C;in float e;uniform float px;out vec4 o;void main(){float a=C.a*clamp((1.-abs(e))*(px+1.)*.5+.0,0.,1.);o=vec4(C.rgb*a,a);}');
+  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,-1,1,-1,0,1,1,1]),gl.STATIC_DRAW);sq=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sq);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]),gl.STATIC_DRAW);
+  lutT=tex();return true}
+let sq;
+function tex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);return t}
+const putTex=(t,w,h,d)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,d)};
+/* mesh on the card: corners, normals and one value per corner */
+function glMesh(P,N){const a=gl.createVertexArray();gl.bindVertexArray(a);const mk=(d,i,n,u)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,u);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,0,0);return b};const o={a,n:P.length/3,b:[mk(P,0,3,gl.STATIC_DRAW),mk(N,1,3,gl.STATIC_DRAW),mk(new Float32Array(P.length/3).fill(.5),2,1,gl.DYNAMIC_DRAW)]};gl.bindVertexArray(null);return o}
+const glVals=(m,v)=>{gl.bindBuffer(gl.ARRAY_BUFFER,m.b[2]);gl.bufferData(gl.ARRAY_BUFFER,v,gl.DYNAMIC_DRAW)},glFree=m=>{m.b.forEach(b=>gl.deleteBuffer(b));gl.deleteVertexArray(m.a)};
+/* lines: 14 numbers per segment = start, colour and opacity, end, colour and opacity */
+function glLines(){const a=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,b);[[1,3,0],[2,4,12],[3,3,28],[4,4,40]].forEach(([i,n,o])=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,56,o);gl.vertexAttribDivisor(i,1)});gl.bindVertexArray(null);
+  return{a,b,n:0,set(d,n=d.length/14){this.n=n;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,n*14==d.length?d:d.subarray(0,n*14),gl.DYNAMIC_DRAW)}}}
+function drawLines(l,px,bias=0){if(!l.n)return;gl.useProgram(pL.p);gl.uniformMatrix4fv(pL.u.m,false,VP);gl.uniform2f(pL.u.sz,W,H);gl.uniform1f(pL.u.px,px);gl.uniform1f(pL.u.bias,bias);gl.bindVertexArray(l.a);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,l.n)}
+function drawMesh(m,o){gl.useProgram(pM.p);gl.uniformMatrix4fv(pM.u.m,false,VP);gl.uniform3fv(pM.u.eye,eye);gl.uniform4fv(pM.u.col,o.col);gl.uniform3fv(pM.u.glow,o.glow);gl.uniform1f(pM.u.mode,o.lut?1:0);gl.uniform1f(pM.u.alpha,o.alpha??1);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,lutT);gl.uniform1i(pM.u.lut,0);gl.bindVertexArray(m.a);gl.drawArrays(gl.TRIANGLES,0,m.n)}
+let sqA=null;
+function drawSlice(t,o0,ou,ov,alpha){gl.useProgram(pS.p);if(!sqA){sqA=gl.createVertexArray();gl.bindVertexArray(sqA);gl.bindBuffer(gl.ARRAY_BUFFER,sq);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}gl.uniformMatrix4fv(pS.u.m,false,VP);gl.uniform3fv(pS.u.o0,o0);gl.uniform3fv(pS.u.ou,ou);gl.uniform3fv(pS.u.ov,ov);gl.uniform1f(pS.u.alpha,alpha);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(pS.u.im,0);gl.bindVertexArray(sqA);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+</script>
+<script>
+/* results of longer runs made while building v1.0, with the same solver code; the app does not repeat them */
+const CUBE=`<h4>Longer runs made while building this version</h4><p>Single buildings in open country with natural gusts, set beside BS EN 1991-1-4 with its UK National Annex. The push coefficient is the overall push ÷ (wind pressure at the roof × frontal area).</p><table><tr><th>Building (width × depth × height)</th><th>Cells across</th><th>Push, code</th><th>Push, solver</th><th>Windward</th><th>Leeward</th><th>Sides</th><th>Roof</th></tr>${[['Cube','10','0.94','1.05','+0.65','−0.32','−0.47','−0.52'],['Cube, finer grid','16','0.94','1.01','+0.62','−0.37','−0.54','−0.57'],['Tower 20 × 20 × 60 m','8','1.14','1.11','+0.59','−0.46','−0.57','−0.58'],['Slab 50 × 15 × 30 m','7.5','1.05','1.35','+0.78','−0.55','−0.65','−0.64']].map(r=>'<tr>'+r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')+'</tr>').join('')}</table><p>The last four columns are the solver’s average pressure coefficients. The code’s for the cube are +0.8, −0.5, −0.88 and −0.55; the side suctions are clearly lower here than in the code. <b>The wide slab reads about 29% above the code.</b> Treat broad, thin buildings with care.</p><p>A sphere in slow flow, 10 cells across, gave a drag of 1.33 against a published 1.09, 22% high: curved walls become steps on this grid.</p><p>Not done yet: comparison with measured wind tunnel data, such as the cube of Lim, Thomas and Castro or the Japanese building tests named in the plan.</p>`;
+const wrap=$('wrap'),ui=$('ui'),cU=ui.getContext('2d');
+let G=null,sim=null,gpu=null,gen=0,playing=true,fails=0,flying=0,tool='V',hot=null,drag=null,mouse=null,draft=null,dirty=true,live=null,sw=null,devText='';
+const VW={map:'speed',ss:'neon',sp_:'neon',avg:0,sx:0,sy:1,sz:0,px:null,py:null,pz:1.5,surf:1,part:1,np:2500,tr:12,str:0,load:1,lab:1,leg:1,prof:1,al:.92,snap:1,cs:0,cp:0,spd:0};
+const VW0={...VW};try{const v=JSON.parse(localStorage.getItem('wp3d-view')||'{}');for(const k in VW)if(typeof v[k]==typeof VW[k])VW[k]=v[k]}catch(e){}VW.px=VW.py=null;
+const keepView=()=>{try{localStorage.setItem('wp3d-view',JSON.stringify(VW))}catch(e){}};
+
+/* ---------- colours: the same schemes as the 2D app ---------- */
+const dark=()=>getComputedStyle(document.documentElement).colorScheme=='dark';
+const SCH={speed:{neon:['Neon violet',['#0e081e','#3a1470','#8022be','#e23ed6','#ffbef0'],['#faf7ff','#dec8fa','#b684ee','#8632ce','#420a70']],viridis:['Viridis',['#440154','#482878','#3e4989','#31688e','#26828e','#1f9e89','#35b779','#6ece58','#b5de2b','#fde725']],cividis:['Cividis',['#00224e','#123570','#3b496c','#575d6d','#707173','#8a8678','#a59c74','#c3b369','#e1cc55','#fee838']],inferno:['Inferno',['#000004','#1b0c41','#4a0c6b','#781c6d','#a52c60','#cf4446','#ed6925','#fb9b06','#f7d13d','#fcffa4']],grey:['Greys',['#101010','#f4f4f4'],['#fafafa','#1a1a1a']],rainbow:['Rainbow',['#30123b','#4145ab','#4675ed','#39a2fc','#1bcfd4','#24eca6','#61fc6c','#a4fc3b','#d1e834','#f3c63a','#fe9b2d','#f36315','#d93806','#b11901','#7a0403']]},
+ pressure:{neon:['Cyan and pink',['#5af6ff','#0e7896','#221e2c','#aa1e8c','#ff78e2'],['#00526e','#60b4cc','#f4f2f7','#de82cd','#84086c']],bluered:['Blue and red',['#9fd4ff','#2b74b8','#1d1f2a','#b83a34','#ffb3a3'],['#08306b','#4a90c8','#f5f5f5','#e0705a','#7f0d18']],orange:['Purple and orange',['#d3c6ff','#7559c9','#1f1d28','#b86a10','#ffcf8f'],['#2d004b','#8073ac','#f7f7f7','#e08214','#7f3b08']],grey:['Greys',['#181818','#fafafa']],rainbow:['Rainbow',['#30123b','#4145ab','#4675ed','#39a2fc','#1bcfd4','#24eca6','#61fc6c','#a4fc3b','#d1e834','#f3c63a','#fe9b2d','#f36315','#d93806','#b11901','#7a0403']]}};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const ramp=(k,id)=>{const q=SCH[k][id]||SCH[k].neon,s=(!dark()&&q[2]||q[1]).map(rgb),o=new Uint8Array(1024);for(let i=0;i<256;i++){const t=i/255*(s.length-1),a=Math.min(s.length-2,t|0),f=t-a;for(let c=0;c<3;c++)o[4*i+c]=s[a][c]+(s[a+1][c]-s[a][c])*f;o[4*i+3]=255}return o};
+let lutS,lutP,themeWas;
+function colours(){themeWas=dark();lutS=ramp('speed',VW.ss);lutP=ramp('pressure',VW.sp_);if(gl)putTex(lutT,256,1,lutP);paint();legend();lines();dirty=true}
+/* scales. Automatic: speed to 1.5 x the wind at the tallest roof; pressure to 1.2 x its pressure */
+const qref=z=>.5*AIR*windAt(z)**2,vmax=()=>VW.map=='ratio'?2:VW.cs||nice2(1.5*windAt(G.H)),pmax=()=>VW.cp||nice2(1.2*qref(G.H));
+const nice=v=>{const p=10**Math.floor(Math.log10(v)),m=v/p;return(m<=1?1:m<=2?2:m<=5?5:10)*p},nice2=v=>{const p=10**Math.floor(Math.log10(v)),m=v/p;return[1,1.2,1.5,2,2.5,3,4,5,6,8,10].find(k=>m<=k+1e-9)*p};
+const toMS=()=>windAt(G.zt)/ULAT,toPa=()=>AIR*toMS()**2/3,dtp=()=>G.dx/toMS();
+const sgn=(v,d)=>{const s=Math.abs(v).toFixed(d);return(+s==0?'':v<0?'−':'+')+s},fmt=v=>{const a=Math.abs(v),s=a>=100?a.toFixed(0):a>=10?a.toFixed(1):a.toFixed(2);return(v<0&&+s?'−':'')+s};
+
+/* ---------- build: a new grid, the buildings in it, and the lists of cells to read ---------- */
+function build(){gen++;live=null;const t0=performance.now();M.b.forEach(prep);G=gridFor(gpu);G.zt=G.nz*G.dx;const v=voxels(G),{nx,ny,nz,dx}=G,ul=ULAT,Lt=law(G.zt);G.own=v.own;G.solid=v.solid;
+  const prof=Float32Array.from({length:nz},(_,z)=>ul*law((z+.5)*dx)/Lt),c={nx,ny,nz,tau0:TAU+.004*fails,cs:CS,prof,por:v.por,drag:Math.min(.1,(.4/law(.5*dx))**2),modes:M.gust?gusts(ny,nz,ul/Lt*M.gust,ul*.8,1e9):null,inn:M.gust?.004:.05};c.flag=flagsOf(c,v.solid);G.ul=ul;G.pass=nx/(.8*ul);
+  /* links, each given a building and a face; faces are numbered through all buildings */
+  let nf=0;M.b.forEach(b=>{b._f0=nf;nf+=b._f.length});G.nf=nf;const L=wallLinks(c,v.own,(X,Y,Z,d,k)=>M.b[k]._f0+faceAt(M.b[k],G.x0+X*dx,G.y0+Y*dx,Z*dx,d,dx));G.L=L;G.fb=M.b.flatMap((b,k)=>b._f.map(()=>k));
+  G.c=M.b.map(b=>[(b._q.cx+(size(b).x0+size(b).x1)/2*b._q.c-(b.k=='p'?(size(b).y0+size(b).y1)/2:0)*b._q.s-G.x0)/dx,(b._q.cy+(size(b).x0+size(b).x1)/2*b._q.s+(b.k=='p'?(size(b).y0+size(b).y1)/2:0)*b._q.c-G.y0)/dx]);
+  /* drawn surfaces, and the air cell just outside each corner of them */
+  const cells=[],seen=new Map(),cid=k=>{let i=seen.get(k);if(i==null){i=cells.length;seen.set(k,i);cells.push(k)}return i};makeMeshes(dx);
+  const cellAt=(x,y,z)=>{const i=Math.floor((x-G.x0)/dx),j=Math.floor((y-G.y0)/dx),l=Math.max(0,Math.floor(z/dx));return i<0||j<0||i>=nx||j>=ny||l>=nz?-1:(l*ny+j)*nx+i};G.cellAt=cellAt;
+  M.b.forEach(b=>{const m=b._m,n=m.F.length,o=m.at=new Int32Array(n);for(let i=0;i<n;i++){let k=-1;for(let s=.55;s<5;s+=.5){const q=cellAt(...[0,1,2].map(a=>m.P[3*i+a]+m.N[3*i+a]*dx*s));if(q>=0&&!v.solid[q]){k=q;break}}o[i]=k<0?-1:cid(k)}});
+  G.ns=cells.length;G.prAt=M.pr.map(p=>{const[x,y]=spin(p,M.turn);const q=cellAt(x,y,p[2]);return q<0||v.solid[q]?-1:(cells.push(q),cells.length-1)});G.pc0=cells.length;for(const k of v.pc)cells.push(k);G.pcOwn=v.pc;G.por=v.por;
+  if(gpu)sim?sim.load(c):sim=new GpuSim(gpu.device,gpu.pipe,c);else{sim?.destroy();sim=new WorkSim(c,$('core').textContent)}
+  sim.setLists(Uint32Array.from(cells.length?cells:[0]),L.at);const e=G.e,P=G.P,Y=(e.y1-e.y0)/2,cy=(e.y0+e.y1)/2,ix=x=>(x-G.x0)/dx,iy=y=>(y-G.y0)/dx;
+  G.sp=[ix(e.x0-2.3*P),clamp(iy(cy-Y-.9*P),1,ny-2),.05,Math.min(nx-3,ix(e.x1+4*P)),clamp(iy(cy+Y+.9*P),2,ny-1),Math.min(nz-2,(G.H+.7*P)/dx),0];G.sp[6]=(G.sp[3]-G.sp[0])/.07;
+  const np=VW.np,pt=new Float32Array(4*np);for(let i=0;i<np;i++){pt[4*i]=G.sp[0]+(G.sp[3]-G.sp[0])*Math.random();pt[4*i+1]=G.sp[1]+(G.sp[4]-G.sp[1])*Math.random();pt[4*i+2]=G.sp[2]+(G.sp[5]-G.sp[2])*Math.random()**1.3;pt[4*i+3]=G.sp[6]*Math.random()}sim.setParts(pt);TRL=null;
+  streams=null;settle();sizes();lines();fields();info();legend();
+  $('iGrid').textContent=`${nx} × ${ny} × ${nz}, cells of ${dx<1?(dx*100).toFixed(0)+' cm':dx.toFixed(2)+' m'}`;const s=size(cur()),thin=Math.min(s.w,cur().t||cur().k=='s'?1e9:s.d,cur().t?1e9:s.z1-s.z0)/dx;$('iAcross').textContent=`${thin<10?thin.toFixed(1):Math.round(thin)} cells${thin<6?', coarse':''}`;$('iAcross').className=thin<6?'bad':'';
+  $('pNote').textContent=thin<4&&!cur().por?'The selected part is only '+Math.max(1,Math.round(thin))+' cell'+(thin<1.5?'':'s')+' thick here. Its effect on the air is shown, but its own loads are rough. Choose a finer grid, or fewer buildings.':'';$('pNote').hidden=!$('pNote').textContent;
+  build.ms=performance.now()-t0}
+function makeMeshes(step){for(const m of makeMeshes.old||[])glFree(m);makeMeshes.old=[];M.b.forEach(b=>{const m=mesh(b,Math.max(step,Math.max(size(b).w,size(b).d,size(b).z1)/48));b._m=m;b._gl=glMesh(m.P,m.N);makeMeshes.old.push(b._gl);b._ed=edgesOf(b);
+  /* the middle of each face, for its number, and each triangle's area */
+  b._f.forEach(f=>{f.c=[0,0,0];f.m=[0,0,0]});m.a=new Float32Array(m.F.length/3);for(let i=0;i<m.F.length;i+=3){const o=3*i,p=m.P,q=V3.cross([p[o+3]-p[o],p[o+4]-p[o+1],p[o+5]-p[o+2]],[p[o+6]-p[o],p[o+7]-p[o+1],p[o+8]-p[o+2]]),A=.5*Math.hypot(...q),f=b._f[m.F[i]];m.a[i/3]=A;for(let a=0;a<3;a++){f.c[a]+=A*(p[o+a]+p[o+3+a]+p[o+6+a])/3;f.m[a]+=A*m.N[o+a]}}b._f.forEach(f=>{f.c=f.c.map(v=>v/(f.area||1));f.m=V3.norm(f.m)})})}
+
+/* ---------- averages: start once the flow has settled ---------- */
+const SETTLE=1.5,ENOUGH=4;let run=0,A=null,TR=null;
+function settle(){run=0;sim.reset();A={n:0,w:[],b:M.b.map(()=>({fx:[],fy:[],fz:[],mx:[],my:[],mz:[]})),s:new Float64Array(G.ns),face:new Float64Array(3*G.nf),pr:M.pr.map(()=>[0,0,0,0])};TR={t:[],b:M.b.map(()=>({a:[],s:[],u:[]}))};dirty=true}
+const settled=()=>run/G.pass>=SETTLE,done=()=>A.n/G.pass/ENOUGH;
+function forces(o){const I=G.L.info,w=o.links,B=M.b.map(()=>[0,0,0,0,0,0]),F=new Float64Array(3*G.nf);
+  for(let j=0,i=0;j<w.length;j++,i+=8){const a=2*(w[j]-I[i+3]),x=a*I[i],y=a*I[i+1],z=a*I[i+2],f=I[i+7],k=G.fb[f],c=G.c[k],b=B[k],X=I[i+4]-c[0],Y=I[i+5]-c[1],Z=I[i+6];b[0]+=x;b[1]+=y;b[2]+=z;b[3]+=Z*y-Y*z;b[4]+=Z*x-X*z;b[5]+=X*y-Y*x;F[3*f]+=x;F[3*f+1]+=y;F[3*f+2]+=z}
+  /* a porous shape is pushed by the resistance of its own cells */
+  const{nx,ny}=G;for(let j=0;j<G.pcOwn.length;j++){const q=G.pcOwn[j],k=G.own[q],c=G.c[k],b=B[k],i=4*(G.pc0+j),u=o.cells[i],v=o.cells[i+1],s=o.cells[i+2],a=.5*G.por[q]*(1+o.cells[i+3])*Math.hypot(u,v,s),x=a*u,y=a*v,z=a*s,X=q%nx+.5-c[0],Y=((q/nx|0)%ny)+.5-c[1],Z=(q/nx/ny|0)+.5;b[0]+=x;b[1]+=y;b[2]+=z;b[3]+=Z*y-Y*z;b[4]+=Z*x-X*z;b[5]+=X*y-Y*x}
+  return{B,F}}
+function record(o,m){run+=m;const f=forces(o);TR.t.push(run);f.B.forEach((b,k)=>{TR.b[k].a.push(b[0]);TR.b[k].s.push(b[1]);TR.b[k].u.push(b[2])});if(TR.t.length>6000){TR.t.splice(0,1000);TR.b.forEach(b=>{for(const q in b)b[q].splice(0,1000)})}
+  if(!o.sample)return;A.n+=m;A.w.push(m);f.B.forEach((b,k)=>['fx','fy','fz','mx','my','mz'].forEach((q,i)=>A.b[k][q].push(b[i])));for(let i=0;i<f.F.length;i++)A.face[i]+=m*f.F[i];for(let i=0;i<G.ns;i++)A.s[i]+=m*o.cells[4*i+3];
+  G.prAt.forEach((c,i)=>{if(c>=0&&A.pr[i])for(let a=0;a<4;a++)A.pr[i][a]+=m*(a==3?o.cells[4*c+3]:o.cells[4*c+a])})}
+/* average, largest and +- (95%, from 8 consecutive blocks) */
+function stat(a){const w=A.w,N=a.length;if(N<16)return null;let s=0,W=0,pk=0,c=0;const bs=Array(8).fill(0),bw=Array(8).fill(0);for(let i=0;i<N;i++){const b=Math.min(7,(c/A.n*8)|0);c+=w[i];bs[b]+=a[i]*w[i];bw[b]+=w[i];s+=a[i]*w[i];W+=w[i];if(Math.abs(a[i])>Math.abs(pk))pk=a[i]}
+  const av=s/W,sd=Math.sqrt(bs.reduce((q,v,i)=>q+(v/(bw[i]||1)-av)**2,0)/7);return{av,pk,pm:2.36*sd/Math.sqrt(8)}}
+/* what the wind sees of a building: b across, d along, h its own height, z its top */
+function geo(k){const b=M.b[k],e=span(b),s=size(b),h=b.t?Math.max(b.rise*(b.roof!='flat'),0)+b.t:s.z1-s.z0;return{b:e.y1-e.y0,d:e.x1-e.x0,h,z:s.z1,q:qref(s.z1)}}
+function loads(k=M.k){const g=geo(k),F=A.b[k],uS=G.ul*law(g.z)/law(G.zt),q=.5*uS*uS*3/3,d2=G.dx**2,push=1/(q*g.b*g.h/d2),up=1/(q*g.b*g.d/d2),mom=1/(q*g.b*g.z*g.z/d2/G.dx),r=(n,a,c,size,u)=>{const s=stat(a);return s&&{n,c:s.av*c,pk:s.pk*c,pm:s.pm*Math.abs(c),size,u}};
+  const l=[r('Push along wind',F.fx,push,g.b*g.h,'kN'),r('Push sideways',F.fy,push,g.b*g.h,'kN'),r('Uplift',F.fz,up,g.b*g.d,'kN'),r('Overturning, along wind',F.my,mom,g.b*g.z*g.z,'kNm'),r('Overturning, sideways',F.mx,mom,g.b*g.z*g.z,'kNm'),r('Twist',F.mz,mom,g.b*g.z*g.z,'kNm')];return l[0]?l:null}
+/* average pressure on each face of a building, from the drawn surface, in Pa */
+function faceP(k=M.k){const b=M.b[k],m=b._m,c=toPa()/(A.n||1),o=b._f.map(f=>({f,s:0,a:0,hi:-1e9,lo:1e9}));if(!A.n)return null;for(let i=0;i<m.F.length;i+=3){const f=o[m.F[i]],A3=m.a[i/3]/3;for(let j=0;j<3;j++){const q=m.at[i+j];if(q<0)continue;const p=A.s[q]*c;f.s+=p*A3;f.a+=A3;if(p>f.hi)f.hi=p;if(p<f.lo)f.lo=p}}return o.map((f,i)=>({i,f:f.f,p:f.a?f.s/f.a:0,hi:f.hi,lo:f.lo,F:[0,1,2].map(a=>A.face[3*(b._f0+i)+a]/A.n*3*toPa()*G.dx**2/1e3)}))}
+
+/* ---------- main loop ---------- */
+let busy=40,mNow=2,last=0,want=0,uiT=0,rate=0,rT=0,rS=0,lastDone=0;
+const planes=()=>[clamp(Math.floor((VW.px-G.x0)/G.dx),1,G.nx-2),clamp(Math.floor((VW.py-G.y0)/G.dx),1,G.ny-2),clamp(Math.floor(VW.pz/G.dx),0,G.nz-2)];
+async function advance(m){const g=gen,S=sim;flying++;try{const ok=run+m>=SETTLE*G.pass;if(m){S.step(m);if(ok)S.accumulate()}const o=await S.read({planes:planes(),avg:!!VW.avg,m,spawn:G.sp});if(g!=gen||!o)return;const now=performance.now();if(m){const t=Math.min(now-lastDone,2000);lastDone=now;const aim=S.kind=='gpu'?30:70,k=clamp(aim/Math.max(4,t),.6,1.35);mNow=clamp(mNow*k,1,Math.min(64,G.pass/40));rS+=m}
+    let mx=0;for(let i=0;i<o.slices.length;i++){const v=o.slices[i];if(!(v<9&&v>-9)){mx=NaN;break}if(i%4<3&&v>mx)mx=v}
+    if(!(mx<.6)){fails=Math.min(fails+1,8);build();toast('The flow became unstable, so it was restarted with a little more damping.');return}
+    o.sample=ok&&m>0;G.peak=mx;live=o;if(m){record(o,m);trail(o.parts,m)}paint();dirty=true;if(sw)sweepStep()}catch(e){if(!advance.said){advance.said=1;console.error(e);toast('Something went wrong: '+e.message)}}finally{flying--}}
+let sT=0,streams=null,sBusy=false;
+function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1e3,0,.1);last=t;if(!G)return;
+  if(playing&&flying<(sim.kind=='gpu'?2:1)&&!drag?.moved){let m=Math.round(mNow);if(VW.spd&&settled()){want=Math.min(want+dt*VW.spd/dtp(),3*mNow+1);m=Math.min(m,Math.floor(want));want-=m}if(m>0)advance(m)}
+  if(VW.str&&live&&!sBusy&&t-sT>(streams?3500:0)){sBusy=true;sT=t;const g=gen;sim.full(!!(A.n>G.pass*.3)).then(f=>{if(f&&g==gen){streams=trace(f);dirty=true}}).finally(()=>sBusy=false)}
+  if(t-rT>1000){rate=rS*1e3/(t-rT);rS=0;rT=t}if(t-uiT>450){uiT=t;info();table();ecTable();chart()}
+  terminal(t);if(dark()!=themeWas)colours();if(dirty){dirty=false;draw()}}
+
+/* ---------- pictures of the data ---------- */
+let texS=[],pix=[];
+function paint(){if(!live||!gl||VW.map=='none')return;const{nx,ny,nz}=G,s=live.slices,on=[VW.sx,VW.sy,VW.sz],dim=[[ny,nz],[nx,nz],[nx,ny]],pr=VW.map=='pressure',ra=VW.map=='ratio',lut=pr?lutP:lutS,ms=toMS(),k=255*ms/(ra?1:vmax()),kp=127.5*toPa()/pmax(),P=planes(),iv=Float32Array.from({length:nz},(_,z)=>1/windAt((z+.5)*G.dx)/2);let o=0;
+  dim.forEach(([w,h],a)=>{const n=w*h;if(on[a]){let d=pix[a];if(!d||d.length!=4*n)d=pix[a]=new Uint8Array(4*n);for(let i=0;i<n;i++){const j=4*(o+i),u=i%w,v=i/w|0,q=a==0?(v*ny+u)*nx+P[0]:a==1?(v*ny+P[1])*nx+u:(P[2]*ny+v)*nx+u;if(G.solid[q]){d[4*i+3]=0;continue}const t=pr?127.5+s[j+3]*kp:Math.sqrt(s[j]**2+s[j+1]**2+s[j+2]**2)*k*(ra?iv[a==2?P[2]:v]:1),c=4*(t<0?0:t>255?255:t|0);d[4*i]=lut[c];d[4*i+1]=lut[c+1];d[4*i+2]=lut[c+2];d[4*i+3]=255}putTex(texS[a]||(texS[a]=tex()),w,h,d)}o+=n});
+  if(VW.surf){const av=VW.avg&&A.n,c=toPa()/pmax()/2/(av?A.n:1);M.b.forEach(b=>{const m=b._m,v=m.v||(m.v=new Float32Array(m.F.length));if(!m.at)return;for(let i=0;i<v.length;i++){const q=m.at[i];v[i]=q<0?.5:.5+c*(av?A.s[q]:live.cells[4*q+3])}glVals(b._gl,v)})}}
+/* particle trails: the last few places of each one */
+let TRL=null;
+function trail(p,m){const n=p.length/4,L=Math.max(2,VW.tr);if(!TRL||TRL.n!=n||TRL.L!=L)TRL={n,L,h:0,p:new Float32Array(3*n*L),len:new Uint8Array(n),v:new Float32Array(n),d:new Float32Array(14*n*(L-1))};const T=TRL,h=T.h=(T.h+1)%L,dx=G.dx;
+  for(let i=0;i<n;i++){const o=3*(i*L+h),x=G.x0+p[4*i]*dx,y=G.y0+p[4*i+1]*dx,z=p[4*i+2]*dx,w=3*(i*L+(h+L-1)%L);const far=Math.abs(x-T.p[w])+Math.abs(y-T.p[w+1])+Math.abs(z-T.p[w+2]);if(p[4*i+3]>5e6||far>.9*m*dx)T.len[i]=0;else if(m)T.v[i]=Math.hypot(x-T.p[w],y-T.p[w+1],z-T.p[w+2])/m/dx;T.p[o]=x;T.p[o+1]=y;T.p[o+2]=z;if(T.len[i]<L)T.len[i]++}
+  let c=0;const d=T.d,k=255*toMS()/(VW.cs||nice2(1.5*windAt(G.H))),bare=VW.map=='none'||!(VW.sx||VW.sy||VW.sz),D0=themeWas?[255,255,255]:[40,16,80];
+  for(let i=0;i<n;i++){const q=4*clamp(T.v[i]*k|0,themeWas?50:0,themeWas?255:215),R=bare?[lutS[q],lutS[q+1],lutS[q+2]]:D0,r=R[0]/255,g=R[1]/255,b=R[2]/255;for(let j=0;j<T.len[i]-1;j++){const a=3*(i*L+(h+L-j)%L),e=3*(i*L+(h+L-j-1)%L),f=(1-j/(L-1))*(bare?.95:.7),f2=(1-(j+1)/(L-1))*(bare?.95:.7);d[c]=T.p[a];d[c+1]=T.p[a+1];d[c+2]=T.p[a+2];d[c+3]=r;d[c+4]=g;d[c+5]=b;d[c+6]=f;d[c+7]=T.p[e];d[c+8]=T.p[e+1];d[c+9]=T.p[e+2];d[c+10]=r;d[c+11]=g;d[c+12]=b;d[c+13]=f2;c+=14}}T.c=c/14;T.up=true}
+/* streamlines through the average flow (or the live one until there is an average), from a rake upwind and from points in the wake */
+function trace(f){const{nx,ny,nz,dx,e,P}=G,at=(x,y,z,o)=>{x=clamp(x-.5,0,nx-1.001);y=clamp(y-.5,0,ny-1.001);z=clamp(z-.5,0,nz-1.001);const a=x|0,b=y|0,c=z|0,u=x-a,v=y-b,w=z-c;o[0]=o[1]=o[2]=0;for(let i=0;i<8;i++){const q=6*(((c+(i>>2))*ny+b+(i>>1&1))*nx+a+(i&1)),s=(i&1?u:1-u)*(i&2?v:1-v)*(i&4?w:1-w);o[0]+=s*f[q];o[1]+=s*f[q+1];o[2]+=s*f[q+2]}return Math.hypot(...o)};
+  const out=[],o=[0,0,0],k=255*toMS()/(VW.cs||nice2(1.5*windAt(G.H))),go=(X,Y,Z,s,most)=>{let x=(X-G.x0)/dx,y=(Y-G.y0)/dx,z=Z/dx,px=x,py=y,pz=z,pc=null;for(let i=0;i<most;i++){let q=at(x,y,z,o);if(q<.0006)break;const h=.5*s/q,ax=x+h*o[0],ay=y+h*o[1],az=z+h*o[2];q=at(ax,ay,az,o);if(q<.0006)break;const g=s/q;x+=g*o[0];y+=g*o[1];z+=g*o[2];if(x<1||y<0||z<0||x>nx-2||y>ny||z>nz||G.solid[((z|0)*ny+(y|0))*nx+(x|0)])break;if(i%2){const t=4*clamp(q*k|0,themeWas?45:0,themeWas?255:215),c=[lutS[t]/255,lutS[t+1]/255,lutS[t+2]/255,.95];if(pc)out.push(G.x0+px*dx,G.y0+py*dx,pz*dx,...pc,G.x0+x*dx,G.y0+y*dx,z*dx,...c);pc=c;px=x;py=y;pz=z}}};
+  const x0=Math.max(G.x0+3*dx,e.x0-2.2*P),cy=(e.y0+e.y1)/2,hw=(e.y1-e.y0)/2+.35*P,ny1=13,H=G.H;for(let j=0;j<ny1;j++)for(const z of[.06,.25,.45,.65,.85,1.05,1.3])go(x0,cy+hw*(2*j/(ny1-1)-1),Math.max(.6*dx,z*H),.6,2600);
+  for(let i=0;i<26;i++){const a=(i*.618)%1,b=(i*.7548)%1,c=(i*.5698)%1;for(const s of[.6,-.6])go(e.x1+(.1+1.1*a)*P,cy+(b-.5)*(e.y1-e.y0+.2*P),Math.max(.6*dx,(.08+.85*c)*H),s,500)}
+  const l=streams?.gl||glLines();l.set(Float32Array.from(out));return{gl:l}}
+
+/* ---------- fixed lines: ground grid, tunnel, building edges ---------- */
+let LN={};
+const col=(n,a)=>{const h=css(n),v=h[0]=='#'?rgb(h.length==4?'#'+[...h.slice(1)].map(c=>c+c).join(''):h):[128,128,128];return[v[0]/255,v[1]/255,v[2]/255,a]};
+function lines(){if(!gl||!G)return;for(const k of['g','e','s','t'])LN[k]=LN[k]||glLines();const d=[],x0=G.x0,x1=x0+G.nx*G.dx,y0=G.y0,y1=y0+G.ny*G.dx,z1=G.nz*G.dx,g=nice((x1-x0)/36),c=col('--line',.75),c5=col('--acc',themeWas?.42:.35),add=(a,b,c)=>d.push(...a,...c,...b,...c);
+  for(let i=Math.ceil(x0/g);i*g<=x1;i++)add([i*g,y0,0],[i*g,y1,0],i%5?c:c5);for(let i=Math.ceil(y0/g);i*g<=y1;i++)add([x0,i*g,0],[x1,i*g,0],i%5?c:c5);LN.gap=g;LN.g.set(Float32Array.from(d));
+  const t=[],b=col('--acc',.4),q=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];q.forEach((p,i)=>{const r=q[(i+1)%4];for(const z of[0,z1])t.push(...p,z,...b,...r,z,...b);t.push(...p,0,...b,...p,z1,...b)});LN.t.set(Float32Array.from(t));edgeLines()}
+function edgeLines(){const m=col('--mem',.55),s=col('--neon2',1),a=[],b=[];M.b.forEach((o,k)=>o._ed?.forEach(([p,q])=>(k==M.k?b:a).push(...p,...(k==M.k?s:m),...q,...(k==M.k?s:m))));LN.e.set(Float32Array.from(a));LN.s.set(Float32Array.from(b))}
+
+function sizes(){const r=wrap.getBoundingClientRect();if(!r.width)return;D=Math.min(2,devicePixelRatio||1);if(W!=r.width||H!=r.height||$('fld').width!=Math.round(r.width*D)){W=r.width;H=r.height;for(const c of[$('fld'),ui]){c.width=Math.round(W*D);c.height=Math.round(H*D)}dirty=true}}
+function draw(){if(!gl||!G)return;setCam();gl.viewport(0,0,W*D,H*D);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);drawLines(LN.g,1);if(VW.lab)drawLines(LN.t,1);gl.depthMask(true);
+  const glow=col('--acc',1).slice(0,3).map(v=>v*(themeWas?.35:.12)),base=themeWas?[.3,.24,.46,1]:[.80,.74,.93,1];M.b.forEach((b,k)=>{if(!b._gl)return;const p=b.por;drawMesh(b._gl,{lut:VW.surf&&!!live&&!p,col:base,glow,alpha:p?.38:1})});
+  gl.depthMask(false);drawLines(LN.e,1.4,.0006);drawLines(LN.s,2,.0006);gl.depthMask(true);
+  const{dx,x0,y0,nx,ny,nz}=G,X=nx*dx,Y=ny*dx,Z=nz*dx,P=planes(),pl=[];if(live&&VW.map!='none'){const x=x0+(P[0]+.5)*dx,y=y0+(P[1]+.5)*dx,z=VW.sz?Math.max(.02*dx,Math.min(VW.pz,(P[2]+.5)*dx)):0;if(VW.sx&&texS[0])pl.push([Math.abs(eye[0]-x),texS[0],[x,y0,0],[0,Y,0],[0,0,Z]]);if(VW.sy&&texS[1])pl.push([Math.abs(eye[1]-y),texS[1],[x0,y,0],[X,0,0],[0,0,Z]]);if(VW.sz&&texS[2])pl.push([Math.abs(eye[2]-z),texS[2],[x0,y0,z],[X,0,0],[0,Y,0]])}
+  pl.sort((a,b)=>b[0]-a[0]).forEach(p=>drawSlice(p[1],p[2],p[3],p[4],VW.al));
+  gl.depthMask(false);if(VW.str&&streams)drawLines(streams.gl,1.7);if(VW.part&&TRL?.c){const l=LN.p||(LN.p=glLines());if(TRL.up){l.set(TRL.d,TRL.c);TRL.up=false}drawLines(l,1.3)}gl.depthMask(true);overlay()}
+
+/* ---------- overlay: labels, handles, wind arrows, loads ---------- */
+function text(s,x,y,al='left',c=css('--ink'),f=12){cU.font='600 '+f+'px system-ui,sans-serif';cU.textAlign=al;cU.textBaseline='middle';cU.lineWidth=4;cU.lineJoin='round';cU.strokeStyle=css('--bg');cU.strokeText(s,x,y);cU.fillStyle=c;cU.fillText(s,x,y)}
+function arrow(a,b,c,w=2,h=9){const l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<2)return;const u=(b[0]-a[0])/l,v=(b[1]-a[1])/l;h=Math.min(h,l*.6);cU.strokeStyle=cU.fillStyle=c;cU.lineWidth=w;cU.beginPath();cU.moveTo(...a);cU.lineTo(b[0]-u*h*.8,b[1]-v*h*.8);cU.stroke();cU.beginPath();cU.moveTo(b[0],b[1]);cU.lineTo(b[0]-u*h-v*h*.45,b[1]-v*h+u*h*.45);cU.lineTo(b[0]-u*h+v*h*.45,b[1]-v*h-u*h*.45);cU.fill()}
+const dot2=(p,on,c='--neon2')=>{cU.beginPath();cU.arc(p[0],p[1],on?8:6,0,7);cU.fillStyle=on?css(c):css('--panel');cU.fill();cU.strokeStyle=css(c);cU.lineWidth=2;cU.stroke()};
+/* drag handles of the selected building: height at the top, size at the four corners */
+function handles(){const b=cur(),q=b._q,s=size(b),c=b.k=='p'?[(s.x0+s.x1)/2,(s.y0+s.y1)/2]:[(s.x0+s.x1)/2,0],W3=(x,y,z)=>[...toT(q,x,y),z],o=[{t:'h',p:W3(...c,s.z1),tip:'Drag to change the height'}];for(const i of[0,1])for(const j of[0,1])o.push({t:'c',i,j,p:W3(i?s.x1:s.x0,j?s.y1:s.y0,s.z0),tip:'Drag to change the width and depth'});return o}
+const faceSeen=f=>V3.dot(f.m,V3.norm(V3.sub(eye,f.c)))>.16;
+function overlay(){const c=cU,n2=css('--neon2'),n3=css('--neon3'),ink=css('--ink'),mut=css('--mut');c.setTransform(D,0,0,D,0,0);c.clearRect(0,0,W,H);const e=G.e,P=G.P;
+  if(VW.prof){const x=e.x0-1.75*P,y=e.y0-.35*P,top=Math.min(G.nz*G.dx*.92,Math.max(G.H*1.35,10)),k=.6*P/windAt(top),pts=[];for(let i=0;i<=8;i++){const z=top*(i+.35)/8.35,a=proj([x,y,z]),b=proj([x+k*windAt(z),y,z]);if(a[2]>0&&b[2]>0){arrow(a,b,n2,1.5,7);pts.push(b)}}c.strokeStyle=n2;c.globalAlpha=.6;c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke();c.globalAlpha=1;const b=proj([x+k*windAt(top),y,top]);if(b[2]>0)text(`${windAt(top).toFixed(1)} m/s at ${top.toFixed(0)} m`,Math.max(8,b[0]+8),b[1],'left',ink)}
+  if(VW.lab){const b=cur(),l=faceP(),q=geo(M.k).q;if(b._f&&!drag?.moved)b._f.forEach((f,i)=>{if(!faceSeen(f)||f.area<.02*b._f.reduce((a,g)=>a+g.area,0)/b._f.length)return;const p=proj(V3.add(f.c,V3.mul(f.m,.05)));if(p[2]<=0)return;const s=l?sgn(l[i].p,0)+' Pa':'';text(String(i+1),p[0],p[1]-(s?7:0),'center',ink,12);if(s)text(s,p[0],p[1]+8,'center',ink,12)});
+    if(many())M.b.forEach((b,k)=>{const s=size(b),p=proj([...toT(b._q,(s.x0+s.x1)/2,b.k=='p'?(s.y0+s.y1)/2:0),s.z1]);if(p[2]>0&&k!=M.k&&M.b.length<=12)text(b.nm&&M.b.length<4?b.nm:letter(k),p[0],p[1]-12,'center',mut)});
+    const t=proj([G.x0+G.nx*G.dx*.02,G.y0,0]);if(t[2]>0&&t[0]>-50)text(`Ground squares: ${LN.gap} m`,clamp(t[0],12,W-150),Math.min(H-14,t[1]+14),'left',mut,11)}
+  if(VW.load&&A.n){const l=loads();if(l){const b=cur(),s=size(b),q=geo(M.k),kn=l.map(r=>r.c*r.size*q.q/1e3),o=[...toT(b._q,(s.x0+s.x1)/2,b.k=='p'?(s.y0+s.y1)/2:0)],mx=Math.max(...kn.slice(0,3).map(Math.abs),1e-6),k=.9*P/mx,z=s.z1*.62,hx=q.d/2;
+      const f=[kn[0],kn[1]],m=Math.hypot(...f),u=[f[0]/m,f[1]/m],h=proj([o[0]+u[0]*(hx+.05*P)*Math.sign(1),o[1]+u[1]*hx,z]),h2=proj([o[0]+u[0]*(hx+.05*P)+f[0]*k,o[1]+u[1]*hx+f[1]*k,z]);if(h[2]>0&&h2[2]>0){arrow(h,h2,n3,4,15);text(fmt(m)+' kN push',h2[0]+10,h2[1],'left',n3,13)}
+      const g=proj([...o,s.z1+.04*P]),g2=proj([...o,s.z1+.04*P+Math.abs(kn[2])*k]);if(g[2]>0&&g2[2]>0&&Math.abs(kn[2])>.02*mx){kn[2]>0?arrow(g,g2,n3,4,15):arrow(g2,g,n3,4,15);text(fmt(Math.abs(kn[2]))+(kn[2]>0?' kN uplift':' kN down'),g2[0]+12,g2[1]-4,'left',n3,13)}}}
+  M.pr.forEach((p,i)=>{const[x,y]=spin(p,M.turn),a=proj([x,y,p[2]]),g=proj([x,y,0]);if(a[2]<=0)return;c.strokeStyle=n2;c.lineWidth=1;c.setLineDash([3,3]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(g[0],g[1]);c.stroke();c.setLineDash([]);dot2(a,hot?.t=='p'&&hot.i==i);const r=probe(i);text(r?`${r.u.toFixed(1)} m/s${r.av?' average':''}, ${sgn(r.p,0)} Pa`:'inside a wall',a[0]+12,a[1]-6,'left',ink);if(r)text(`${(r.u/windAt(p[2])).toFixed(2)} × open wind at ${+p[2].toFixed(1)} m`,a[0]+12,a[1]+9,'left',mut,11)});
+  if(tool=='V'&&!sw&&cur()._q)for(const h of handles()){const p=proj(h.p);if(p[2]>0)dot2(p,hot&&hot.t==h.t&&hot.i==h.i&&hot.j==h.j)}
+  if(drag?.dim)text(drag.dim,clamp(mouse[0]+16,8,W-160),clamp(mouse[1]-16,14,H-14),'left',n2,13);
+  if(draft){const pts=draft.p,w=pts.map(p=>proj([...p,0]));c.strokeStyle=c.fillStyle=n2;c.lineWidth=2;c.beginPath();w.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));if(draft.m&&tool=='S'){const m=proj([...draft.m,0]);c.lineTo(m[0],m[1])}if(tool!='S')c.closePath();c.globalAlpha=.18;if(pts.length>2)c.fill();c.globalAlpha=1;c.stroke();if(tool=='S')w.forEach((p,i)=>dot2(p,i==0&&draft.close))}}
+function probe(i){const c=G.prAt?.[i];if(c==null||c<0||!live)return null;const av=VW.avg&&A.n>0,s=av?A.pr[i]?.map(v=>v/A.n):[0,1,2,3].map(a=>live.cells[4*c+a]);return s&&{u:Math.hypot(s[0],s[1],s[2])*toMS(),p:s[3]*toPa(),av}}
+
+/* ---------- reading under the pointer ---------- */
+function hitTri(o,d,P,i){const a=[P[i],P[i+1],P[i+2]],u=[P[i+3]-a[0],P[i+4]-a[1],P[i+5]-a[2]],v=[P[i+6]-a[0],P[i+7]-a[1],P[i+8]-a[2]],h=V3.cross(d,v),q=V3.dot(u,h);if(Math.abs(q)<1e-12)return 0;const s=V3.sub(o,a),x=V3.dot(s,h)/q;if(x<0||x>1)return 0;const w=V3.cross(s,u),y=V3.dot(d,w)/q;if(y<0||x+y>1)return 0;const t=V3.dot(v,w)/q;return t>1e-6?t:0}
+function pick(x,y){const d=ray(x,y);let best=null,t0=1e9;M.b.forEach((b,k)=>{const P=b._m?.P;if(!P)return;for(let i=0;i<P.length;i+=9){const t=hitTri(eye,d,P,i);if(t&&t<t0){t0=t;best={k,i:i/3,t,b}}}});return best&&{...best,p:V3.add(eye,V3.mul(d,best.t))}}
+function pickSlice(x,y,most=1e9){if(!live||VW.map=='none')return null;const d=ray(x,y),{nx,ny,nz,dx}=G,P=planes(),L=[[VW.sx,0,G.x0+(P[0]+.5)*dx],[VW.sy,1,G.y0+(P[1]+.5)*dx],[VW.sz,2,VW.pz]];let r=null;for(const[on,a,c]of L){if(!on||Math.abs(d[a])<1e-6)continue;const t=(c-eye[a])/d[a];if(t<=0||t>=most)continue;const p=V3.add(eye,V3.mul(d,t)),i=Math.floor((p[0]-G.x0)/dx),j=Math.floor((p[1]-G.y0)/dx),l=Math.floor(p[2]/dx);if(i<0||j<0||l<0||i>=nx||j>=ny||l>=nz||G.solid[(l*ny+j)*nx+i])continue;const n=a==0?l*ny+j:a==1?ny*nz+l*nx+i:ny*nz+nx*nz+j*nx+i,s=live.slices;most=t;r={p,a,u:Math.hypot(s[4*n],s[4*n+1],s[4*n+2])*toMS(),w:s[4*n+2]*toMS(),q:s[4*n+3]*toPa()}}return r}
+function chip(){const c=$('chip');c.hidden=true;if(!mouse||drag||tool!='V'||!live||hot){if(hot?.tip&&!drag){c.textContent=hot.tip;c.hidden=false;c.style.left=clamp(mouse[0]+16,4,W-230)+'px';c.style.top=clamp(mouse[1]+16,4,H-36)+'px'}return}
+  const h=pick(...mouse),s=pickSlice(...mouse,h?.t);if(s)c.innerHTML=`<b>${s.u.toFixed(1)} m/s</b> · ${(s.u/windAt(s.p[2])).toFixed(2)} × open wind · ${sgn(s.q,0)} Pa · ${s.p[2].toFixed(1)} m up`;
+  else if(h){const q=h.b._m.at[h.i],av=VW.avg&&A.n,p=(av?A.s[q]/A.n:live.cells[4*q+3])*toPa();c.innerHTML=h.b.por?`<b>${esc(bName(h.k))}</b> · ${h.b.por}% open`:q<0?'':`<b>${sgn(p,0)} Pa</b> ${p<0?'pull':'push'} · coefficient ${sgn(p/geo(h.k).q,2)} · ${esc(bName(h.k))}, face ${h.b._m.F[h.i]+1}`}else return;
+  c.hidden=!c.innerHTML;c.style.left=clamp(mouse[0]+16,4,Math.max(4,W-c.offsetWidth-4))+'px';c.style.top=clamp(mouse[1]+16,4,H-36)+'px'}
+
+/* ---------- camera ---------- */
+function fit(){if(!G)return;const e=G.e,P=G.P;cam.t=[(e.x0+e.x1)/2+.3*P,(e.y0+e.y1)/2,G.H*.42];cam.dist=.95*Math.max((e.x1-e.x0+4.4*P)/Math.min(1.6,W/H),(e.y1-e.y0)*.9+1.6*P,G.H*1.5+P)/(2*Math.tan(cam.fov*RAD/2));dirty=true}
+const VIEWS={v3:[-62,22],vs:[-90,3],vf:[180,3],vt:[-90,89.9]};let camT=0;
+function look(v){const[y,p]=VIEWS[v],y0=((cam.yaw+540)%360)-180,p0=cam.pitch,t0=performance.now(),id=++camT;let d=y-y0;d=((d+540)%360)-180;fit();if(matchMedia('(prefers-reduced-motion:reduce)').matches){cam.yaw=y;cam.pitch=p;return}const f=()=>{if(id!=camT)return;const k=Math.min(1,(performance.now()-t0)/350),s=k*k*(3-2*k);cam.yaw=y0+d*s;cam.pitch=p0+(p-p0)*s;dirty=true;if(k<1)requestAnimationFrame(f)};f()}
+function zoom(k,x=W/2,y=H/2){const a=onLevel(x,y,cam.t[2]);cam.dist=clamp(cam.dist*k,2,G.nx*G.dx*4);if(a&&k<1){cam.t[0]+=(a[0]-cam.t[0])*(1-k);cam.t[1]+=(a[1]-cam.t[1])*(1-k)}dirty=true}
+function pan(dx,dy){const k=2*Math.tan(cam.fov*RAD/2)*cam.dist/H,y=cam.yaw*RAD,p=Math.max(.35,Math.sin(cam.pitch*RAD)),r=[-Math.sin(y),Math.cos(y)],f=[-Math.cos(y),-Math.sin(y)];cam.t[0]+=-dx*k*r[0]+dy*k/p*f[0];cam.t[1]+=-dx*k*r[1]+dy*k/p*f[1];if(cam.pitch<15){cam.t[0]-=dy*k/p*f[0];cam.t[1]-=dy*k/p*f[1];cam.t[2]=Math.max(0,cam.t[2]+dy*k)}dirty=true}
+
+/* ---------- pointer ---------- */
+const grid1=()=>{const s=G.P;return s<6?.1:s<14?.25:.5},snap=(v,e)=>VW.snap&&!e?.altKey?+(Math.round(v/grid1())*grid1()).toFixed(3):+v.toFixed(3);
+const pos=e=>{const r=ui.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]},toSite=p=>spin(p,-M.turn);
+const setTool=t=>{tool=t;draft=null;for(const[i,k]of[['tV','V'],['tB','B'],['tC','C'],['tS','S'],['tP','P']])$(i).classList.toggle('on',k==t);ui.style.cursor=t=='V'?'grab':'crosshair';dirty=true;if(t=='S')toast('Click the corners on the ground. Click the first one again to finish.');if(t=='P')toast('Click the ground, a slice or a face to place a probe.')};
+function hitAt(m){const near=(p,r=14)=>p[2]>0&&Math.hypot(p[0]-m[0],p[1]-m[1])<r;for(let i=0;i<M.pr.length;i++)if(near(proj([...spin(M.pr[i],M.turn),M.pr[i][2]]),11))return{t:'p',i,tip:'Drag to move the probe. Delete removes it.'};if(!sw)for(const h of handles())if(near(proj(h.p)))return h;return null}
+const ptr=new Map();let pin=null;
+ui.addEventListener('pointerdown',e=>{if(!G)return;ui.focus();ui.setPointerCapture(e.pointerId);const m=mouse=pos(e);ptr.set(e.pointerId,m);if(ptr.size==2){const[a,b]=[...ptr.values()];pin={d:Math.hypot(a[0]-b[0],a[1]-b[1]),c:[(a[0]+b[0])/2,(a[1]+b[1])/2]};drag=null;draft=null;return}
+  const side=e.button==1||e.button==2||e.shiftKey;if(side){drag={t:'pan',m};return}camT++;
+  if(tool=='V'){const h=hitAt(m);if(h&&h.t!='p'){const b=cur();drag={...h,m,b0:clone(strip(b)),s:size(b),q:b._q};return}if(h){drag={...h,m,p0:[...M.pr[h.i]]};M.ps=h.i;return}const k=pick(...m);if(k){drag={t:'b',m,k:k.k,z:k.p[2],g:onLevel(...m,k.p[2])};return}drag={t:'orbit',m};return}
+  const g=onLevel(...m);if(tool=='P'){const h=pick(...m),s=pickSlice(...m,h?.t);let p=s?s.p:h?V3.add(h.p,V3.mul([0,1,2].map(a=>h.b._m.N[3*h.i+a]),G.dx)):g&&[g[0],g[1],1.5];if(p&&M.pr.length<8){const q=toSite(p);M.pr.push([snap(q[0],e),snap(q[1],e),Math.max(.1,+p[2].toFixed(2))]);M.ps=M.pr.length-1;setTool('V');relist()}else if(p)toast('Up to 8 probes. Delete one first.');return}
+  if(!g){toast('Click on the ground.');return}const q=toSite(g),s=[snap(q[0],e),snap(q[1],e)];if(tool=='S'){if(draft?.close){finish();return}draft=draft||{p:[],site:[]};draft.site.push(s);draft.p=draft.site.map(v=>spin(v,M.turn));dirty=true;return}draft={a:s,p:[]};drag={t:'draw',m}});
+ui.addEventListener('pointermove',e=>{if(!G)return;const m=pos(e);if(ptr.has(e.pointerId))ptr.set(e.pointerId,m);if(ptr.size==2&&pin){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];zoom(pin.d/d);pan(c[0]-pin.c[0],c[1]-pin.c[1]);pin={d,c};return}
+  const o=mouse||m;mouse=m;if(!drag){if(tool=='S'&&draft){const g=onLevel(...m);if(g){const q=toSite(g);draft.m=spin([snap(q[0],e),snap(q[1],e)],M.turn);const f=proj([...draft.p[0],0]);draft.close=draft.p.length>2&&Math.hypot(f[0]-m[0],f[1]-m[1])<13;dirty=true}}else if(tool=='V'){const h=hitAt(m);if(h?.t!=hot?.t||h?.i!=hot?.i||h?.j!=hot?.j){hot=h;ui.style.cursor=h?'pointer':'grab';dirty=true}}chipT=1;return}
+  if(!drag.moved&&Math.hypot(m[0]-drag.m[0],m[1]-drag.m[1])<4)return;if(drag.t=='orbit'){drag.turning=1;cam.yaw-=(m[0]-o[0])*.35;cam.pitch=clamp(cam.pitch+(m[1]-o[1])*.3,1.5,89.9);dirty=true;return}if(drag.t=='pan'){pan(m[0]-o[0],m[1]-o[1]);return}
+  if(sw)return;const edit=()=>{const b=cur();prep(b);b._gl&&glFree(b._gl);makeMeshes.old=makeMeshes.old.filter(q=>q!=b._gl);const s=mesh(b,Math.max(2*G.dx,1e-3));b._m={...s,at:null,a:null};b._gl=glMesh(s.P,s.N);makeMeshes.old.push(b._gl);b._ed=edgesOf(b);b._f.forEach(f=>{f.c=[0,0,0];f.m=[0,0,0]});edgeLines();drag.moved=1;dirty=true;fields()};
+  if(drag.t=='b'){if(drag.k!=M.k){choose(drag.k)}const b=cur(),g=onLevel(...m,drag.z);if(!g||!drag.g)return;if(!drag.o)drag.o=[b.x,b.y];const d=toSite([g[0]-drag.g[0],g[1]-drag.g[1]]);b.x=snap(drag.o[0]+d[0],e);b.y=snap(drag.o[1]+d[1],e);drag.dim=`${sgn(b.x-drag.o[0],1)||0}, ${sgn(b.y-drag.o[1],1)||0} m`;edit();return}
+  if(drag.t=='p'){const g=onLevel(...m,drag.p0[2]);if(g){const q=toSite(g);M.pr[drag.i]=[snap(q[0],e),snap(q[1],e),drag.p0[2]];drag.moved=1;G.prAt[drag.i]=-1;dirty=true}return}
+  if(drag.t=='h'){const b=cur(),k=pxPerM(drag.p),d=(drag.m[1]-m[1])/k/Math.max(.25,Math.cos(cam.pitch*RAD));scaleB(b,drag.b0,{h:Math.max(.3,snap(drag.s.z1+d,e))});drag.dim=size(b).z1.toFixed(2)+' m high';edit();return}
+  if(drag.t=='c'){const g=onLevel(...m,drag.s.z0);if(!g)return;const s=drag.s,[x,y]=toL(drag.q,...g),fx=drag.i?s.x0:s.x1,fy=drag.j?s.y0:s.y1,w=Math.max(.2,snap(Math.abs(x-fx),e)),d=Math.max(.2,snap(Math.abs(y-fy),e)),b=cur();scaleB(b,drag.b0,{w,d});const n=size(b),nx=(drag.i?fx+w/2:fx-w/2)-(n.x0+n.x1)/2,ny=(drag.j?fy+d/2:fy-d/2)-(b.k=='p'?(n.y0+n.y1)/2:0),v=spin([nx,ny],drag.b0.a);b.x=drag.b0.x+v[0];b.y=drag.b0.y+v[1];drag.dim=`${w.toFixed(1)} × ${d.toFixed(1)} m`;edit();return}
+  if(drag.t=='draw'){const g=onLevel(...m);if(!g)return;const q=toSite(g),a=draft.a,b=[snap(q[0],e),snap(q[1],e)];draft.b=b;const w=Math.abs(b[0]-a[0]),d=Math.abs(b[1]-a[1]),c=[(a[0]+b[0])/2,(a[1]+b[1])/2];draft.p=(tool=='C'?ring(w||.1,d||.1,36):rect(w,d)).map(p=>spin([p[0]+c[0],p[1]+c[1]],M.turn));drag.dim=`${w.toFixed(1)} × ${d.toFixed(1)} m`;dirty=true}});
+let chipT=0;setInterval(()=>{if(chipT||mouse&&!drag){chipT=0;if(G)chip()}},120);
+const up=e=>{ptr.delete(e.pointerId);if(ptr.size<2)pin=null;const d=drag;drag=null;if(!d||!G)return;dirty=true;if(d.t=='draw'){const a=draft?.a,b=draft?.b;draft=null;if(!b||Math.abs(b[0]-a[0])<.2||Math.abs(b[1]-a[1])<.2){toast('Drag on the ground to draw the outline.');return}const w=Math.abs(b[0]-a[0]),t=Math.abs(b[1]-a[1]);addB({...(tool=='C'?bld(ring(w,t),newH(w,t)):bld(rect(w,t),newH(w,t))),x:(a[0]+b[0])/2,y:(a[1]+b[1])/2});setTool('V');return}
+  if(d.moved){d.t=='p'?relist():shape();return}if(d.t=='b')choose(d.k);else if(d.t=='orbit'&&!d.turning)M.ps=null};
+ui.addEventListener('pointerup',up);ui.addEventListener('pointercancel',up);ui.addEventListener('pointerleave',()=>{if(!drag){mouse=null;$('chip').hidden=true;hot=null;dirty=true}});ui.addEventListener('contextmenu',e=>e.preventDefault());
+ui.addEventListener('wheel',e=>{e.preventDefault();if(G)zoom(Math.exp(clamp(e.deltaY,-120,120)*.0014),...pos(e))},{passive:false});ui.addEventListener('dblclick',()=>{if(tool=='S'&&draft)finish()});
+const newH=(w,d)=>+clamp(Math.sqrt(w*d),3,30).toFixed(0);
+function finish(){const l=draft?.site;draft=null;if(!l)return;const p=l.filter((v,i)=>!i||Math.hypot(v[0]-l[i-1][0],v[1]-l[i-1][1])>.05);if(!simple(p)){toast('That outline crosses itself or is too small. Try again.');dirty=true;return}const e=bounds(p),c=[(e.x0+e.x1)/2,(e.y0+e.y1)/2];addB({...bld(p.map(v=>[+(v[0]-c[0]).toFixed(3),+(v[1]-c[1]).toFixed(3)]),newH(e.x1-e.x0,e.y1-e.y0)),x:c[0],y:c[1]});setTool('V')}
+
+/* ---------- editing ---------- */
+const strip=b=>Object.fromEntries(Object.entries(b).filter(([k])=>k[0]!='_'));
+/* stretch a building from its first shape b0: w along its own x, d across, h = height of its top */
+function scaleB(b,b0,{w,d,h}){const s=size(b0),kx=w?w/s.w:1,ky=d?d/s.d:1;if(b0.k=='p'){b.p=b0.p.map(([x,y])=>[x*kx,y*ky]);if(h!=null){const r=b0.roof=='flat'?0:b0.rise,k=h/s.z1;if(b0.t||b0.z>0||r&&h>r*1.02+.3){b.h=Math.max(.1,h-r);b.z=Math.min(b0.z,Math.max(0,b.h-(b0.h-b0.z)))}else{b.h=b0.h*k;b.rise=b0.rise*k}}}
+  else{const kz=h?h/s.z1:1;b.p=b0.p.map(([x,y])=>[x*kx,y*kz]);b.len=b0.len*ky}}
+const KEEP=['b','k','name','U','z0','turn','gust','det','room','pr','ec'],snapM=()=>JSON.stringify(Object.fromEntries(KEEP.map(k=>[k,k=='b'?M.b.map(strip):M[k]])));
+const hist=[];let hi=-1;
+function commit(){if(sw||!G)return;const s=snapM();if(hist[hi]!=s){hist.length=hi+1;hist.push(s);if(hist.length>80)hist.shift();hi=hist.length-1}$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;try{localStorage.setItem('windpusher3d',s)}catch(e){}}
+const undo=d=>{const n=hi+d;if(n<0||n>=hist.length||sw)return;hi=n;Object.assign(M,JSON.parse(hist[n]));fails=0;build();commit()};
+function limits(){for(const b of M.b){const s=size(b);if(b.k=='p'){b.h=clamp(b.h,.1,300);b.z=clamp(b.z,0,b.h-.1);b.rise=clamp(b.rise,0,100);b.t=clamp(b.t,0,20)}b.x=clamp(b.x,-500,500);b.y=clamp(b.y,-500,500)}}
+function shape(refit){fails=0;limits();VW.px=VW.py=null;centre();build();if(refit)fit();commit()}
+function centre(){const q=place(cur()),s=size(cur()),c=toT(q,(s.x0+s.x1)/2,cur().k=='p'?(s.y0+s.y1)/2:0);if(VW.px==null)VW.px=c[0];if(VW.py==null)VW.py=c[1]}
+function choose(k){if(k==M.k||!M.b[k]||sw)return;M.k=k;VW.px=VW.py=null;centre();edgeLines();fields();commit();dirty=true}
+function addB(b){if(M.b.length>=MAXB){toast('Up to '+MAXB+' buildings. Delete one first.');return}M.b.push(b);M.k=M.b.length-1;M.name=many()?'Group of '+M.b.length+' buildings':'Edited shape';shape(true)}
+function delSel(){if(M.ps!=null&&M.pr[M.ps]){M.pr.splice(M.ps,1);M.ps=null;relist();return}if(!many()||sw){toast('At least one building is needed.');return}M.b.splice(M.k,1);M.k=Math.min(M.k,M.b.length-1);M.name=many()?'Group of '+M.b.length+' buildings':'Edited shape';shape(true)}
+/* probes changed: same flow, new list of cells. The averages start again so that every reading covers the same time */
+function relist(){const r=run,g=G;build();commit();dirty=true}
+function setWind(u){M.U=clamp(u||10,1,60);fields();legend();paint();dirty=true;commit()}
+function example(i){const[g,n,l,note,k]=EXS[i];M.b=clone(l);M.k=k||0;M.name=n;M.pr=[];M.turn=0;M.ps=null;$('exN').textContent=note;$('exd').hidden=false;$('dlg').close();shape(true)}
+
+function fields(){const b=cur(),s=size(b),set=(i,v)=>{const e=$(i);if(document.activeElement!=e||e.type=='range')e.value=v},r=(v,d=2)=>+v.toFixed(d);set('bw',r(s.w));set('bd',r(s.d));set('bh',r(b.k=='p'?b.h:s.z1));set('bz',r(b.z||0));set('ro',b.roof||'flat');set('ri',r(b.rise||0));set('rd',b.rd||0);set('th',r(b.t||0));set('ba',b.a);set('por',b.por);set('porr',b.por);set('ws',M.U);set('wr',M.U);set('tn',M.turn);set('tr',M.turn);set('z0',M.z0);set('gu',M.gust);set('det',M.det);set('room',M.room);$('sel').innerHTML=M.b.map((_,k)=>`<option value="${k}">${esc(bName(k))}</option>`).join('');$('sel').value=M.k;$('selR').hidden=!many();
+  $('pOnly').hidden=b.k!='p';$('hl').textContent=b.k=='p'&&b.roof!='flat'?'Height to eaves':'Height';$('riR').hidden=b.roof=='flat';$('rdR').hidden=!/duo|mono|barrel/.test(b.roof);$('porK').textContent=b.por?`Pressure loss ${lossK(b.por/100).toFixed(1)} × wind pressure`:'';$('nm').textContent=M.name;$('ptl').innerHTML=M.pr.map((p,i)=>`<label class="row"><span>Probe ${i+1} level</span><input type="number" data-i="${i}" value="${p[2]}" min="0.1" max="300" step="0.5"><i>m</i></label>`).join('')}
+const numIn=(id,f,a,b)=>$(id).addEventListener('change',()=>{const v=parseFloat($(id).value);if(!Number.isFinite(v)||sw){fields();return}const o=clone(strip(cur()));f(clamp(v,a,b),cur(),o);M.name=M.name;shape(id=='bw'||id=='bd'||id=='bh')});
+numIn('bw',(v,b,o)=>scaleB(b,o,{w:v}),.1,300);numIn('bd',(v,b,o)=>scaleB(b,o,{d:v}),.1,300);numIn('bh',(v,b,o)=>{if(b.k=='p')b.h=v;else scaleB(b,o,{h:v})},.1,300);numIn('bz',(v,b)=>b.z=v,0,290);numIn('ri',(v,b)=>b.rise=v,0,100);numIn('th',(v,b)=>b.t=v,0,20);numIn('ba',(v,b)=>b.a=((v%360)+360)%360,-360,720);numIn('por',(v,b)=>b.por=v&&Math.max(5,v),0,95);numIn('porr',(v,b)=>b.por=v&&Math.max(5,v),0,95);
+$('porr').addEventListener('input',()=>$('por').value=$('porr').value);$('ro').onchange=()=>{const b=cur();b.roof=$('ro').value;const s=size(b);if(b.roof!='flat'&&!b.rise)b.rise=+(Math.min(s.w,s.d)*(/dome/.test(b.roof)?.5:.25)).toFixed(1);shape()};$('rd').onchange=()=>{cur().rd=+$('rd').value;shape()};
+$('sel').onchange=()=>choose(+$('sel').value);$('ptl').addEventListener('change',e=>{const p=M.pr[e.target.dataset.i],v=parseFloat(e.target.value);if(p&&v>0){p[2]=clamp(v,.1,300);relist()}});
+$('ws').onchange=()=>setWind(+$('ws').value);$('wr').oninput=()=>{M.U=+$('wr').value;$('ws').value=M.U;legend();paint();dirty=true};$('wr').onchange=()=>setWind(+$('wr').value);
+const setTurn=v=>{if(sw)return;M.turn=((Math.round(v)%360)+360)%360;shape()};$('tn').onchange=()=>setTurn(+$('tn').value||0);$('tr').oninput=()=>$('tn').value=$('tr').value;$('tr').onchange=()=>setTurn(+$('tr').value);
+$('z0').onchange=()=>{M.z0=+$('z0').value;shape()};$('gu').onchange=()=>{M.gust=+$('gu').value;shape()};$('det').onchange=()=>{M.det=$('det').value;shape()};$('room').onchange=()=>{M.room=+$('room').value;shape(true)};
+$('bDup').onclick=()=>{const b=clone(strip(cur())),e=span(cur()),u=union(M.b),d=toSite([0,u.y1-e.y0+Math.max(2,Math.round((e.y1-e.y0)*.5))]);b.x+=d[0];b.y+=d[1];addB(b)};$('bDel').onclick=()=>{M.ps=null;delSel()};
+for(const[i,k]of[['tV','V'],['tB','B'],['tC','C'],['tS','S'],['tP','P']])$(i).onclick=()=>setTool(k);$('undo').onclick=()=>undo(-1);$('redo').onclick=()=>undo(1);
+const setPlay=v=>{playing=v;$('play').textContent=v?'❚❚ Pause':'▶ Play';$('play').classList.toggle('on',v)};$('play').onclick=()=>setPlay(!playing);$('again').onclick=()=>{build()};$('fit').onclick=fit;for(const v in VIEWS)$(v).onclick=()=>look(v);
+$('ped').onclick=()=>{VW.str=0;VW.sz=1;VW.sy=0;VW.sx=0;VW.pz=1.5;VW.map='ratio';VW.avg=1;bar();colours();look('vt');toast('Average wind 1.5 m above the ground, compared with the open wind at that height. Above 1.0 is windier than an open site.')};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,dialog[open]'))return;const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k=='z'){e.preventDefault();undo(e.shiftKey?1:-1);return}if((e.ctrlKey||e.metaKey)&&k=='y'){e.preventDefault();undo(1);return}if(e.ctrlKey||e.metaKey)return;
+  if('vbcsp'.includes(k)&&k.length==1)setTool(k.toUpperCase());else if(k==' '&&!e.target.closest('button,summary')){e.preventDefault();setPlay(!playing)}else if(k=='f')fit();else if(k=='r')build();else if('1234'.includes(k))look(Object.keys(VIEWS)[k-1]);else if(k=='delete'||k=='backspace')delSel();else if(k=='escape'){setTool('V')}else if(k=='enter'&&draft&&tool=='S')finish()});
+
+/* ---------- bottom bar and its menus ---------- */
+function bar(){for(const[k,i]of[['sx','cX'],['sy','cY'],['sz','cZ'],['surf','cS'],['part','cP'],['str','cT'],['load','cA'],['lab','cL']]){const e=$(i);e.querySelector('.tg').setAttribute('aria-pressed',!!VW[k]);e.classList.toggle('on',!!VW[k])}for(const[i,k]of[['map','map'],['avg','avg'],['ss','ss'],['sp_','sp_'],['al','al'],['np','np'],['trl','tr'],['spd','spd'],['oProf','prof'],['oLeg','leg'],['oSnap','snap'],['cs','cs'],['cp','cp']]){const e=$(i);e.type=='checkbox'?e.checked=!!VW[k]:e.value=VW[k]}
+  if(G){for(const[i,k,a,b]of[['px','px',G.x0,G.x0+G.nx*G.dx],['py','py',G.y0,G.y0+G.ny*G.dx],['pz','pz',0,G.nz*G.dx*.95]]){const e=$(i);e.min=a.toFixed(1);e.max=b.toFixed(1);e.step=.1;e.value=VW[k];$(i+'n').value=+(+VW[k]).toFixed(1)}}
+  $('cvC').textContent={speed:'speed',pressure:'pressure',ratio:'speed-up',none:'off'}[VW.map]+(VW.avg?', average':'')}
+$('bot').addEventListener('click',e=>{const t=e.target.closest('[data-t]'),m=e.target.closest('[data-m]');if(t){const k=t.dataset.t;VW[k]=+!VW[k];if(k=='str')streams=null;bar();keepView();paint();dirty=true}if(m){const o=$('mn'+m.dataset.m),was=o.hidden;menus();if(was){bar();o.hidden=false;const r=m.getBoundingClientRect(),w=document.querySelector('main').getBoundingClientRect();o.style.left=clamp(r.left-w.left-20,8,Math.max(8,w.width-o.offsetWidth-8))+'px';o.style.bottom=(w.bottom-r.top+8)+'px';o.style.maxHeight=Math.max(120,r.top-w.top-20)+'px';m.setAttribute('aria-expanded',true)}}});
+const menus=()=>{document.querySelectorAll('.mn').forEach(m=>m.hidden=true);document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-expanded',false))};document.addEventListener('pointerdown',e=>{if(!e.target.closest('.mn,[data-m]'))menus()});
+const vset=(i,k,f=v=>+v,after)=>$(i).addEventListener($(i).type=='range'?'input':'change',()=>{VW[k]=$(i).type=='checkbox'?+$(i).checked:f($(i).value);bar();keepView();after?after():0;paint();legend();dirty=true});
+vset('map','map',v=>v);vset('avg','avg');vset('ss','ss',v=>v,colours);vset('sp_','sp_',v=>v,colours);vset('al','al');vset('np','np',v=>+v);vset('trl','tr');vset('spd','spd');vset('oProf','prof');vset('oLeg','leg');vset('oSnap','snap');vset('cs','cs',v=>Math.max(0,+v||0));vset('cp','cp',v=>Math.max(0,+v||0));$('np').addEventListener('change',()=>build());
+for(const k of['px','py','pz']){$(k).oninput=()=>{VW[k]=+$(k).value;$(k+'n').value=VW[k];const s={px:'sx',py:'sy',pz:'sz'}[k];if(!VW[s]){VW[s]=1;bar()}if(!playing)advance(0);dirty=true};$(k+'n').onchange=()=>{VW[k]=+$(k+'n').value||0;bar();if(!playing)advance(0);dirty=true}}
+$('vwR').onclick=()=>{Object.assign(VW,VW0);centre();bar();colours();keepView();build()};
+function legend(){if(!G||!lutS)return;const e=$('leg');e.hidden=!VW.leg;if(!VW.leg)return;const row=(t,l,a,b)=>`<div class="lr"><small>${t}</small><canvas width="256" height="1" data-l="${l}"></canvas><span>${a}</span><span>${b}</span></div>`,pr=VW.map=='pressure',any=VW.sx||VW.sy||VW.sz;let h='';if(any&&VW.map!='none')h+=pr?'':VW.map=='ratio'?row('Speed ÷ open wind at the same height','S','0','2 ×'):row('Air speed','S','0',vmax()+' m/s');if(!any||VW.map=='none')h+=row('Particle speed','S','0',(VW.cs||nice2(1.5*windAt(G.H)))+' m/s');if(VW.surf||pr)h+=row(pr&&any?'Pressure':'Pressure on the faces','P','−'+pmax()+' pull',pmax()+' Pa push');e.innerHTML=h;e.querySelectorAll('canvas').forEach(c=>{const x=c.getContext('2d'),d=x.createImageData(256,1);d.data.set(c.dataset.l=='S'?lutS:lutP);x.putImageData(d,0,0)})}
+
+/* ---------- panels ---------- */
+let tT=0;function toast(s){const e=$('toast');e.textContent=s;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,6500)}
+function info(){if(!G||!A)return;const p=run/G.pass/SETTLE,ok=p>=1,d=done(),left=((ok?ENOUGH*G.pass-A.n:SETTLE*G.pass-run+ENOUGH*G.pass)/Math.max(1,rate));$('iFlow').textContent=ok?'Developed':'Settling, '+Math.floor(p*100)+'%';$('bar').firstElementChild.style.width=100*(ok?Math.min(1,d):p)+'%';$('iAvg').textContent=!ok?'Waiting for the flow':d>=1?'Ready':Math.floor(d*100)+'%'+(rate&&playing?`, about ${left>90?Math.round(left/60)+' min':Math.max(1,Math.round(left))+' s'} left`:'');$('iMax').textContent=live?(G.peak*toMS()).toFixed(1)+' m/s':'–';const r=rate*dtp();$('iRate').textContent=playing&&rate?`${Math.round(rate)} steps/s, ${r>=.1?r.toFixed(1)+' ×':'1/'+Math.round(1/r)+' of'} real time`:'Paused';$('iDev').textContent=devText;$('iBlk').textContent=(100*M.b.reduce((a,_,k)=>{const g=geo(k);return a+g.b*g.h},0)/(G.ny*G.nz*G.dx**2)).toFixed(1)+'%'}
+function terminal(t){const p=run/(G.pass*SETTLE),e=$('term'),s=p<1&&!drag&&playing;if(e.hidden==s)e.hidden=!s;if(!s)return;$('t1').textContent='SIMULATION SETTLING';const n=Math.round(p*24);$('t2').textContent='['+'█'.repeat(n)+'░'.repeat(24-n)+'] '+Math.floor(p*100)+'%';$('t3').textContent='Loads appear once the first gusts have cleared.'}
+const morph=(e,h)=>{if(e._h!=h){e._h=h;e.innerHTML=h}};
+const same=()=>M.base&&M.base.l;
+function table(){if(!$('loads').open||!G)return;const l=A.n?loads():null,g=geo(M.k),q=g.q/1e3,rd=done()>=1;let h=`<h3>${esc(bName(M.k))}<small> in ${M.U} m/s average wind</small></h3>`;if(!l)h+='<p class="note">Loads appear when the flow has settled.</p>';else{h+=`<table><tr><th>Load</th><th>Average</th><th>Largest</th><th>${same()?'Change':'Coef.'}</th></tr>`+l.map((r,i)=>{const k=r.size*q,b=M.base?.l[i];let last=sgn(r.c,2);if(b){const v=r.c*k,o=b.v*(M.U/M.base.U)**2,pm=Math.hypot(r.pm*k,b.pm*(M.U/M.base.U)**2);last=Math.abs(v-o)<=pm?'<span class="same">no clear difference</span>':Math.abs(o)<1e-9?'–':sgn(100*(v/o-1),0)+'%'}return`<tr><td>${r.n}</td><td>${fmt(r.c*k)}<small>± ${fmt(r.pm*k)} ${r.u}</small></td><td>${fmt(r.pk*k)}</td><td>${last}</td></tr>`}).join('')+'</table>';
+    const f=faceP();h+=`<table><tr><th>Face</th><th>Average pressure</th><th>Most push</th><th>Most pull</th></tr>`+f.map(o=>`<tr><td>${o.i+1} ${o.f.name}<small>${o.f.area.toFixed(0)} m²</small></td><td>${sgn(o.p,0)} Pa<small>${sgn(o.p/g.q,2)}</small></td><td>${o.hi>0?sgn(o.hi,0):'–'}</td><td>${o.lo<0?sgn(o.lo,0):'–'}</td></tr>`).join('')+'</table>';
+    h+=`<p class="note">${rd?'':'Still averaging, so these will move. '}Coefficients use the average wind pressure at the top of the building, ${(q*1e3).toFixed(0)} Pa.${cur().por?' Porous shapes have no face pressures; their push comes from the resistance of the mesh.':''}${same()?` Compared with “${esc(M.base.n)}”${M.U!=M.base.U?', scaled to the same wind speed':''}.`:''}</p>`}morph($('ltab'),h)}
+$('bBase').onclick=()=>{const l=A?.n?loads():null;if(!l){toast('Wait for the first averages.');return}const g=geo(M.k);M.base={n:M.name+(many()?', '+bName(M.k):''),U:M.U,l:l.map(r=>({v:r.c*r.size*g.q/1e3,pm:r.pm*r.size*g.q/1e3}))};$('bClr').hidden=false;table();toast('Baseline set. Change anything and compare.')};$('bClr').onclick=()=>{M.base=null;$('bClr').hidden=true;table()};
+
+/* Eurocode: rectangular plans with a flat roof, wind square to a face */
+function code(){const b=cur();if(b.por)return{why:'No code value: this comparison covers solid buildings only.'};const e=bounds(b.p);if(b.k!='p'||b.p.length!=4||!b.p.every(q=>(Math.abs(q[0]-e.x0)<.01||Math.abs(q[0]-e.x1)<.01)&&(Math.abs(q[1]-e.y0)<.01||Math.abs(q[1]-e.y1)<.01)))return{why:'No code value: this version covers rectangular buildings only.'};if(b.roof!='flat')return{why:'No code value: pitched and curved roofs are not covered yet.'};if(b.z>0||b.t)return{why:'No code value: open canopies and raised buildings are not covered yet.'};if((M.turn+b.a)%90)return{why:'No code value: turn the wind so that it meets a face square on.'};
+  const g=geo(M.k),r=EC.run(M.ec,g.b,g.d,g.z);if(!r.ok)return{why:'No code value: the building is more than five times as tall as it is deep.'};
+  /* roof average with the corner zones F (UK Annex Table NA.5, sharp eaves: F -2.0, G -1.4, H -0.7, I -0.2) */
+  const w=Math.min(g.b,2*g.z),x1=Math.min(g.d,w/10),x2=Math.min(g.d,w/2),F=Math.min(g.b,w/2);r.roof3=(x1*(F*-2+(g.b-F)*-1.4)/g.b+(x2-x1)*-.7+(g.d-x2)*-.2)/g.d;return{r,g}}
+function ecTable(){if(!$('eur').open||!G)return;const c=code();let h='';if(c.why)h=`<p class="note">${c.why}</p>`;else{const{r,g}=c,l=A.n?loads():null,f=A.n?faceP():null,q=r.q/1e3,k=q*g.b*g.z,dif=(a,b)=>sgn(100*(a/b-1),0)+'%',rows=[['Push along wind',r.cf*k,l&&l[0].c*k,'kN'],['Uplift on the roof',-r.roof3*q*g.b*g.d,l&&l[2].c*q*g.b*g.d,'kN'],['Overturning',r.cf*k*g.z/2,l&&l[3].c*k*g.z,'kNm']];
+    h='<table><tr><th>Load</th><th>Code</th><th>Simulation</th><th>Difference</th></tr>'+rows.map(([n,a,b,u])=>`<tr><td>${n}<small>${u}</small></td><td>${fmt(a)}</td><td>${b==null?'…':fmt(b)}</td><td>${b==null||done()<1?'…':dif(b,a)}</td></tr>`).join('')+'</table>';
+    if(f){const cp=o=>o.p/g.q,av=t=>{const a=f.filter(t);return a.reduce((s,o)=>s+cp(o)*o.f.area,0)/a.reduce((s,o)=>s+o.f.area,0)};h+='<table><tr><th>Average pressure coefficient</th><th>Code</th><th>Simulation</th></tr>'+[['Windward wall',r.wall.D,o=>o.f.t=='wall'&&o.f.n[0]<-.9],['Leeward wall',r.wall.E,o=>o.f.t=='wall'&&o.f.n[0]>.9],['Side walls',r.wall.side,o=>o.f.t=='wall'&&Math.abs(o.f.n[0])<.5],['Roof',r.roof3,o=>o.f.t=='roof']].map(([n,a,t])=>`<tr><td>${n}</td><td>${sgn(a,2)}</td><td>${sgn(av(t),2)}</td></tr>`).join('')+'</table>'}
+    h+=`<p class="note">BS EN 1991-1-4:2005+A1:2010 with its UK National Annex. Both columns use the code’s design pressure with its size and dynamic factors, <b>${q.toFixed(2)} kN/m²</b>, so only the shape effect differs. The code’s overturning takes the push at mid-height and leaves out the roof. This compares like with like, but agreement does not make the simulation a design value.${many()?' <b>The code value is for this building standing alone.</b>':''}${M.ec.set?'':' <b>Site values are examples until you enter yours.</b>'}</p>`}morph($('etab'),h)}
+$('eur').ontoggle=ecTable;$('loads').ontoggle=table;
+const DIRN=['0° (N)','30°','60°','90° (E)','120°','150°','180° (S)','210°','240°','270° (W)','300°','330°'];
+$('bSite').onclick=()=>{const e=M.ec,n=(k,t,u,a,b,s)=>`<label class="row"><span>${t}</span><input type="number" id="e_${k}" value="${e[k]}" min="${a}" max="${b}" step="${s}"><i>${u}</i></label>`;show(`<h3>Site and building values</h3><p>Used only for the Eurocode comparison. Read the map wind speed from Figure NA.1.</p><div class="form">${n('vmap','Map wind speed','m/s',10,45,.1)}${n('alt','Site altitude','m',0,1500,1)}<label class="row w"><span>Wind from</span><select id="e_dir"><option value="-1">All directions</option>${DIRN.map((d,i)=>`<option value="${i}">${d}</option>`).join('')}</select></label>${n('shore','Distance to the shore','km',.1,500,.1)}<label class="row w"><span>Site</span><select id="e_town"><option value="0">Country</option><option value="1">Town</option></select></label>${n('into','Distance into town','km',0,100,.1)}${n('hdis','Displacement height','m',0,50,.5)}<label class="row w"><span>Damping</span><select id="e_damp"><option value="0">Dynamic factor 1.0</option><option value="0.05">Steel, 0.05</option><option value="0.08">Concrete, 0.08</option></select></label>${n('qp','Or peak pressure directly','Pa',0,5000,1)}</div>`);$('e_dir').value=e.dir;$('e_town').value=+e.town;$('e_damp').value=e.damp;
+  $('dlgB').onchange=()=>{const v=(k,a,b)=>{const x=parseFloat($('e_'+k)?.value);return Number.isFinite(x)?clamp(x,a,b):e[k]};if(!$('e_vmap'))return;Object.assign(e,{vmap:v('vmap',10,45),alt:v('alt',0,1500),shore:v('shore',.1,500),into:v('into',0,100),hdis:v('hdis',0,50),qp:v('qp',0,5000),dir:+$('e_dir').value,town:$('e_town').value=='1',damp:+$('e_damp').value,set:true});ecTable();commit()}};
+
+/* push over time, and its strongest frequency */
+function chart(){if(!$('push').open||!G)return;const c=$('pc'),w=c.clientWidth,h=96;if(!w)return;if(c.width!=w*D){c.width=w*D;c.height=h*D}const x=c.getContext('2d'),k=$('pk').value,y=TR.b[M.k]?.[k],t=TR.t;x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,w,h);if(!y||y.length<4)return;const f=3*toPa()*G.dx**2/1e3,s=Math.max(0,y.length-1400),v=y.slice(s).map(a=>a*f),T=t.slice(s).map(a=>a*dtp());const skip=T.findIndex(a=>a>.35*G.pass*dtp()),body=v.slice(s?0:Math.max(0,skip));let lo=Math.min(0,...body),hi=Math.max(0,...body);if(hi-lo<1e-9)return;const p=.08*(hi-lo);lo-=p;hi+=p;const X=a=>42+(w-46)*(a-T[0])/(T.at(-1)-T[0]||1),Y=a=>6+(h-24)*(hi-clamp(a,lo,hi))/(hi-lo);x.font='11px system-ui';x.fillStyle=css('--mut');x.strokeStyle=css('--line');x.textAlign='right';for(const a of[lo+p,(lo+hi)/2,hi-p]){x.beginPath();x.moveTo(42,Y(a));x.lineTo(w,Y(a));x.stroke();x.fillText(fmt(a),38,Y(a)+4)}x.textAlign='center';x.fillText(T[0].toFixed(0)+' s',54,h-4);x.textAlign='right';x.fillText(T.at(-1).toFixed(0)+' s of wind',w-2,h-4);x.strokeStyle=css('--neon3');x.lineWidth=1.5;x.beginPath();v.forEach((a,i)=>i?x.lineTo(X(T[i]),Y(a)):x.moveTo(X(T[i]),Y(a)));x.stroke();$('ptx').textContent=freq()}
+function freq(){if(!settled()||A.w.length<120)return'kN. The first part is the start-up flow.';const a=A.b[M.k].fy,N=Math.min(1024,a.length),z=a.slice(-N),w=A.w.slice(-N),T=w.reduce((p,q)=>p+q,0)*dtp(),m=z.reduce((p,q)=>p+q,0)/N;let best=0,bf=0,sum=0,n=0;for(let j=2;j<Math.min(60,N/6);j++){let s=0,c=0;for(let i=0;i<N;i++){const h=.5-.5*Math.cos(2*Math.PI*i/N),p=2*Math.PI*j*i/N;s+=(z[i]-m)*h*Math.sin(p);c+=(z[i]-m)*h*Math.cos(p)}const e=s*s+c*c;sum+=e;n++;if(e>best){best=e;bf=j/T}}const g=geo(M.k);return best>7*sum/n?`kN. Sideways push repeats at about ${bf<1?bf.toFixed(3):bf.toFixed(2)} Hz (Strouhal number ${(bf*g.b/windAt(g.z)).toFixed(2)}). Vortices leaving each side in turn would do this.`:'kN. No single frequency stands out in the sideways push.'}
+$('pk').onchange=chart;
+
+/* ---------- sweep: the same case again and again while one value changes ---------- */
+const SWP={turn:['Wind direction','°',0,90,4,v=>M.turn=((v%360)+360)%360],h:['Height','m',10,40,4,(v,b,o)=>{if(b.k=='p')b.h=v;else scaleB(b,o,{h:v})}],w:['Width along its own x','m',10,40,4,(v,b,o)=>scaleB(b,o,{w:v})],d:['Depth across','m',10,40,4,(v,b,o)=>scaleB(b,o,{d:v})],rise:['Roof rise','m',1,6,4,(v,b)=>b.rise=v]};
+$('sk').innerHTML=Object.entries(SWP).map(([k,s])=>`<option value="${k}">${s[0]}</option>`).join('');const swF=()=>{const s=SWP[$('sk').value],z=size(cur()),v={h:cur().h||z.z1,w:z.w,d:z.d}[$('sk').value];$('sf').value=v?+(v*.5).toFixed(1):s[2];$('st').value=v?+(v*2).toFixed(1):s[3];$('sn').value=s[4]};$('sk').onchange=swF;
+$('sgo').onclick=()=>{if(sw){sweepEnd(true);return}const k=$('sk').value,a=+$('sf').value,b=+$('st').value,n=clamp(Math.round(+$('sn').value)||4,2,12);if(!Number.isFinite(a)||!Number.isFinite(b)||a==b||k!='turn'&&Math.min(a,b)<=0){toast('Enter two different values above zero.');return}if(k=='rise'&&(cur().k!='p'||cur().roof=='flat')){toast('Choose a pitched or curved roof first.');return}sw={k,v:Array.from({length:n},(_,i)=>+(a+(b-a)*i/(n-1)).toFixed(2)),i:0,out:[],save:snapM(),b0:clone(strip(cur()))};$('sgo').textContent='Stop sweep';$('tools').inert=true;setPlay(true);sweepSet()};
+function sweepSet(){const b=cur();Object.assign(b,clone(sw.b0));SWP[sw.k][5](sw.v[sw.i],b,sw.b0);fails=0;limits();VW.px=VW.py=null;centre();build();$('sp').hidden=false;$('sp').textContent=`Case ${sw.i+1} of ${sw.v.length}: ${SWP[sw.k][0].toLowerCase()} ${sw.v[sw.i]} ${SWP[sw.k][1]}`}
+function sweepStep(){if(done()<1)return;const g=geo(M.k),l=loads();sw.out.push({v:sw.v[sw.i],l:l.map(r=>[r.c*r.size*g.q/1e3,r.pm*r.size*g.q/1e3])});sweepShow(sw);if(++sw.i<sw.v.length)sweepSet();else sweepEnd()}
+let swLast=null;function sweepEnd(stop){const s=sw;swLast=s;sw=null;Object.assign(M,JSON.parse(s.save));$('sgo').textContent='Run sweep';$('tools').inert=false;$('sp').textContent=stop?'Stopped.':'Finished. Your own case is back in the tunnel.';shape()}
+function sweepShow(s){const o=s.out,w=300,h=150,K=[[0,'Push along wind','--neon3'],[1,'Push sideways','--neon2'],[2,'Uplift','--mem']],xs=o.map(p=>p.v),x0=Math.min(...s.v),x1=Math.max(...s.v),all=o.flatMap(p=>K.map(k=>p.l[k[0]][0])),lo=Math.min(0,...all),hi=Math.max(0,...all)||1,X=v=>40+(w-52)*(v-x0)/(x1-x0),Y=v=>8+(h-34)*(hi-v)/(hi-lo||1);
+  $('sout').innerHTML=`<svg viewBox="0 0 ${w} ${h}" font-size="10" fill="var(--mut)">${[lo,hi].map(v=>`<line x1="40" x2="${w-8}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="36" y="${Y(v)+3}" text-anchor="end">${fmt(v)}</text>`).join('')}${s.v.map(v=>`<text x="${X(v)}" y="${h-14}" text-anchor="middle">${v}</text>`).join('')}<text x="${w/2}" y="${h-2}" text-anchor="middle">${SWP[s.k][0]}, ${SWP[s.k][1]}</text>${K.map(([i,,c])=>`<polyline fill="none" stroke="var(${c})" stroke-width="2" points="${o.map(p=>X(p.v)+','+Y(p.l[i][0])).join(' ')}"/>${o.map(p=>`<circle cx="${X(p.v)}" cy="${Y(p.l[i][0])}" r="3" fill="var(${c})"/>`).join('')}`).join('')}</svg><p class="note">${K.map(k=>`<b style="color:var(${k[2]})">●</b> ${k[1]}`).join('  ')}, kN</p><table><tr><th>${SWP[s.k][1]}</th>${K.map(k=>`<th>${k[1]}</th>`).join('')}</tr>${o.map(p=>`<tr><td>${p.v}</td>${K.map(k=>`<td>${fmt(p.l[k[0]][0])}<small>± ${fmt(p.l[k[0]][1])}</small></td>`).join('')}</tr>`).join('')}</table>`}
+
+/* ---------- save, open, export ---------- */
+let dl=null;(async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
+async function saveFile(name,data){if(dl){try{await dl.save({filename:name,data})}catch(e){toast('The file was not saved.')}return true}if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;a.click();return true}return false}
+const slug=()=>M.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'case';
+function copyBox(t,s){show(`<h3>${t}</h3><p>This page cannot save files here. Copy the text below instead.</p><textarea id="cpt" rows="10" readonly></textarea><p><button id="cpb" type="button">Copy</button></p>`);$('cpt').value=s;$('cpb').onclick=async()=>{$('cpt').select();try{await navigator.clipboard.writeText(s);$('cpb').textContent='Copied'}catch(e){$('cpb').textContent='Press Ctrl+C'}}}
+$('bSave').onclick=async()=>{const t=JSON.stringify({app:'Wind Pusher 3D',version:1,model:JSON.parse(snapM())},null,1);if(!await saveFile(slug()+'.windpusher3d.json',new Blob([t],{type:'application/json'})))copyBox('Save this case',t)};
+$('bPng').onclick=async()=>{draw();const c=document.createElement('canvas');c.width=$('fld').width;c.height=$('fld').height;const x=c.getContext('2d');x.fillStyle=css('--bg');x.fillRect(0,0,c.width,c.height);x.drawImage($('fld'),0,0);x.drawImage(ui,0,0);const b=await new Promise(r=>c.toBlob(r,'image/png'));if(!await saveFile(slug()+'.png',b))toast('This page cannot save pictures here. Use your computer’s screenshot instead.')};
+$('bCsv').onclick=async()=>{if(!A?.n||!loads()){toast('Wait for the first averages.');return}const q=s=>'"'+String(s).replace(/"/g,'""')+'"',o=[['Wind Pusher 3D v'+VER,M.name],['Wind at 10 m (m/s)',M.U],['Wind direction turn (deg)',M.turn],['Ground roughness (m)',M.z0],['Cell size (m)',G.dx.toFixed(3)],['Averages complete (%)',Math.min(100,Math.round(100*done()))],[],['Building','Load','Average','+/-','Largest','Unit','Coefficient']];M.b.forEach((_,k)=>{const g=geo(k);loads(k)?.forEach(r=>{const s=r.size*g.q/1e3;o.push([bName(k),r.n,(r.c*s).toFixed(3),(r.pm*s).toFixed(3),(r.pk*s).toFixed(3),r.u,r.c.toFixed(3)])})});o.push([],['Building','Face','Area (m2)','Average (Pa)','Most push (Pa)','Most pull (Pa)','Average coefficient']);M.b.forEach((b,k)=>b.por||faceP(k).forEach(f=>o.push([bName(k),f.i+1+' '+f.f.name,f.f.area.toFixed(2),f.p.toFixed(1),f.hi.toFixed(1),f.lo.toFixed(1),(f.p/geo(k).q).toFixed(3)])));const t=o.map(r=>r.map(v=>typeof v=='string'?q(v):v).join(',')).join('\r\n');if(!await saveFile(slug()+'-loads.csv',new Blob(['\ufeff'+t],{type:'text/csv'})))copyBox('Loads as CSV',t)};
+/* reads a saved 3D case, or a case from the 2D app: Plan outlines get their stored height; Section shapes are carried on for their stored length */
+function readCase(d){const m=d?.model,n=(v,a,b,q)=>Number.isFinite(+v)&&v!==null?clamp(+v,a,b):q,okP=p=>Array.isArray(p)&&p.length>=3&&p.length<=400&&p.every(q=>Array.isArray(q)&&q.length==2&&q.every(Number.isFinite))&&Math.abs(area(p))>1e-4,o={k:0,pr:[],turn:0,gust:1},bad=()=>{throw Error('The building shapes in this file cannot be used.')};if(!m||!/^Wind Pusher/.test(d.app||''))throw Error('This is not a Wind Pusher file.');
+  o.U=n(m.U,1,60,10);o.z0=TERRAIN.some(t=>t[0]==m.z0)?m.z0:.05;const e=m.ec||{},b=M.ec;o.ec={vmap:n(e.vmap,10,45,b.vmap),alt:n(e.alt,0,1500,b.alt),dir:Math.round(n(e.dir,-1,11,-1)),shore:n(e.shore,.1,500,b.shore),town:!!e.town,into:n(e.into,0,100,b.into),hdis:n(e.hdis,0,50,0),damp:[0,.05,.08].includes(e.damp)?e.damp:0,qp:n(e.qp,0,5000,0),set:!!e.set};
+  if(d.app=='Wind Pusher'){const P=m.view=='P',s=m[P?'P':'S'];if(!s?.b?.length)bad();o.b=s.b.slice(0,MAXB).map(q=>{if(!okP(q?.p))bad();const z=bounds(q.p),x=(z.x0+z.x1)/2,y=(z.y0+z.y1)/2,por=n(q.por,0,95,0);return P?bld(q.p.map(v=>[v[0]-x,v[1]-y]),n(s.h,1,300,20),{x,y,por}):ext(q.p.map(v=>[v[0]-x,Math.max(0,v[1])]),n(m.len,1,300,30),{x,por})});o.k=clamp(n(s.k,0,99,0),0,o.b.length-1);o.turn=Math.round(n(s.turn,0,359,0));o.name=String(s.name||'From the 2D app').slice(0,60);if(P&&Array.isArray(m.probes?.P))o.pr=m.probes.P.filter(q=>Array.isArray(q)&&q.every(Number.isFinite)).slice(0,8).map(q=>[q[0],q[1],n(m.lvl,.1,300,1.5)]);return o}
+  if(!Array.isArray(m.b)||!m.b.length)bad();o.b=m.b.slice(0,MAXB).map(q=>{if(!okP(q?.p))bad();const c={x:n(q.x,-500,500,0),y:n(q.y,-500,500,0),a:n(q.a,0,360,0),por:n(q.por,0,95,0)};if(q.nm)c.nm=String(q.nm).slice(0,30);const p=q.p.map(v=>[v[0],v[1]]);return q.k=='s'?ext(p,n(q.len,.1,300,10),c):bld(p,n(q.h,.1,300,10),{...c,z:n(q.z,0,290,0),roof:ROOFS[q.roof]?q.roof:'flat',rise:n(q.rise,0,100,0),rd:+!!q.rd,t:n(q.t,0,20,0)})});
+  o.k=clamp(Math.round(n(m.k,0,99,0)),0,o.b.length-1);o.turn=n(m.turn,0,359,0);o.gust=[0,1,2].includes(m.gust)?m.gust:1;o.det=DET[m.det]?m.det:'std';o.room=[.7,1,1.4].includes(m.room)?m.room:1;o.name=String(m.name||'Opened case').slice(0,60);if(Array.isArray(m.pr))o.pr=m.pr.filter(q=>Array.isArray(q)&&q.length==3&&q.every(Number.isFinite)).slice(0,8);return o}
+function openCase(t){try{const d=JSON.parse(t);Object.assign(M,readCase(d));M.base=null;$('bClr').hidden=true;$('exd').hidden=true;$('dlg').close();shape(true);toast(d.app=='Wind Pusher'?'2D case opened. Plan outlines take their stored height, and Section shapes their stored length. Check both.':'Case opened.')}catch(e){toast(e instanceof SyntaxError?'That is not a Wind Pusher file.':e.message)}}
+$('bOpen').onclick=()=>{show(`<h3>Open a case</h3><p>Choose a file saved here or in the 2D Wind Pusher, or paste its text.</p><p><input type="file" id="of" accept=".json,application/json"></p><textarea id="ot" rows="7" aria-label="Case text"></textarea><p><button id="ob" type="button">Open the pasted text</button></p>`);$('of').onchange=async()=>{const f=$('of').files[0];if(f)openCase(await f.text())};$('ob').onclick=()=>openCase($('ot').value)};
+wrap.addEventListener('dragover',e=>e.preventDefault());wrap.addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openCase(await f.text())});
+
+/* ---------- dialogs ---------- */
+function show(h,wide){$('dlgB').onchange=null;$('dlgB').innerHTML=h;$('dlg').classList.toggle('wide',!!wide);if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0}
+/* small drawings for the gallery: the buildings seen from above and to one side */
+function thumb(l){const t=M.turn;M.turn=0;const bs=clone(l).map(prep);M.turn=t;const pr=p=>[p[0]*.86-p[1]*.5,-(p[0]*.28+p[1]*.42)-p[2]*.86],E=bs.map(b=>edgesOf(b).map(e=>e.map(pr))),a=E.flat(2),x0=Math.min(...a.map(p=>p[0])),x1=Math.max(...a.map(p=>p[0])),y0=Math.min(...a.map(p=>p[1])),y1=Math.max(...a.map(p=>p[1])),k=Math.min(150/(x1-x0),70/(y1-y0)),X=p=>(80+(p[0]-(x0+x1)/2)*k).toFixed(1)+' '+(42+(p[1]-(y0+y1)/2)*k).toFixed(1);return`<svg viewBox="0 0 160 84" aria-hidden="true"><path d="${E.flat().map(([a,b])=>'M'+X(a)+'L'+X(b)).join('')}" fill="none" stroke="var(--neon2)" stroke-width="1"/></svg>`}
+$('bEx').onclick=()=>{const g=[...new Set(EXS.map(e=>e[0]))];show('<h3>Examples</h3>'+g.map(n=>`<h5>${n}</h5><div class="gal">${EXS.map((e,i)=>e[0]==n?`<button type="button" data-e="${i}">${thumb(e[2])}<b>${esc(e[1])}</b><span>${esc(e[3])}</span></button>`:'').join('')}</div>`).join(''),1);$('dlgB').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>example(+b.dataset.e))};
+$('bGuide').onclick=()=>show(`<h3>Guide</h3><h4>Look around</h4><ul><li>Drag empty space to turn the view. Shift-drag or right-drag slides it. Scroll or pinch to zoom.</li><li>1 is the 3D view, 2 from the side, 3 into the wind’s path, 4 from above. F fits the view.</li></ul><h4>Build</h4><ul><li>Pick Box, Round or Shape, then draw the outline on the ground. Set its height, roof and base level on the left.</li><li>Drag a building to move it. The dots change its size; the top one changes its height. Hold Alt to place freely.</li><li>For a canopy, raise the base off the ground, or give the roof a thickness so that its underside follows the slope.</li><li>Open brings in a case saved from the 2D app: a Plan outline becomes a building of its stored height, and a Section shape is carried on for its stored length.</li></ul><h4>See the wind</h4><ul><li>The bottom bar shows slices along, across and level with the ground. The arrow beside each moves it.</li><li>Streamlines follow the average flow once there is one. Particles follow the air you are looking at, live or average.</li><li>Pedestrian level compares the wind at 1.5 m with an open site.</li></ul><h4>Compare</h4><ul><li>Loads appear once the flow has settled. Wait for “Averages: Ready” before comparing.</li><li>Set a baseline, change anything, and each load shows its change. Differences within the ± range are marked as unclear.</li><li>The sweep repeats a case for several wind directions or sizes.</li></ul><h4>Keys</h4><p>V select, B box, C round, S shape, P probe, Space pause, R restart, F fit, 1 to 4 views, Delete, Ctrl+Z, Ctrl+Y.</p>`);
+$('bHow').onclick=()=>show(`<h3>How it works</h3><p>The air is divided into small cubes: ${G?(G.nx*G.ny*G.nz/1e6).toFixed(2)+' million of them now, each '+(G.dx).toFixed(2)+' m across':'about a million'}. In each cube the solver keeps 19 numbers, one for the air at rest and one for each of 18 directions it can move in. Every step does two things: the numbers move one cube along their direction, then the 19 in each cube are nudged towards balance. Speed and pressure are simple sums of them. This is the lattice Boltzmann method, the same as the 2D app with 19 directions in place of 9.</p><h4>What is modelled</h4><ul><li><b>Wind.</b> A logarithmic profile for the ground you choose. With gusts on, ${NMODE} waves of different sizes travel in with it, sized so that the gustiness matches that ground. Gusts larger than the tunnel are missing.</li><li><b>Small eddies.</b> Those smaller than a cube are represented by a Smagorinsky large-eddy model.</li><li><b>Walls.</b> Air stops at them, halfway between cubes. Curved and turned walls become small steps.</li><li><b>Mesh and fences.</b> Cells with a resistance found from the open share, as in the 2D app.</li><li><b>Loads.</b> Added up from the momentum handed over at every link between air and wall. Pressures on the faces are read from the air next to them.</li></ul><h4>What 3D adds</h4><p>Air can now go over and round a building at once. That is why 3D loads are usually lower than in either 2D view, and why they can fairly be set beside Eurocode coefficients.</p>`,1);
+$('bLim').onclick=()=>show(`<h3>Limits</h3><p>This tool is for understanding wind and comparing options. Its results are not design wind loads.</p><ul><li><b>Coarse grids.</b> A building is typically 8 to 20 cells across. Corner vortices and local peaks need far more, so do not use these pressures for cladding or fixings.</li><li><b>Thin parts.</b> Walls and canopies thinner than a cell are treated as one cell thick. Their overall push is indicative only.</li><li><b>Round shapes.</b> Their walls become steps, and the point where air breaks away depends on scale and surface. Drag on round shapes reads high.</li><li><b>Largest values</b> are the largest seen in a short run, not peaks for design.</li><li><b>Gusts</b> larger than the tunnel are missing, so real loads vary more than shown.</li><li><b>Not modelled:</b> hills, trees, temperature, movement of the building, internal pressure.</li></ul><h4>In the 2D app but not here yet</h4><p>Moving buildings, surface roughness, shaped ground, fine grids for flues, fillets and curves drawn by hand (saved ones open correctly), notes and dimensions, and the A4 report. Use Picture and CSV for records meanwhile.</p>`);
+const LOG=[['1.0','All Round',['Solver: the 2D scheme taken into three dimensions, on the graphics card, with a coarse version on the processor where that is not available.','View: turn, slide and zoom; slices along, across and level; 3D particles; streamlines; pressure coloured on every face.','Buildings: any plan outline with a height, eight roof shapes, raised bases, canopies, mesh fences and extruded side profiles. Up to 16 at once.','Loads: push along and across the wind, uplift, overturning both ways and twist, in kN and kNm, with baseline comparison, sweeps and CSV export.','Eurocode: the first like-for-like comparison, for rectangular buildings with flat roofs.','Street level: a wind map at 1.5 m against an open site.','Files: opens Plan and Section cases saved in the 2D app.']]];
+$('bAbout').onclick=()=>show(`<h3>Wind Pusher 3D</h3><p><b>v${VER}</b> “${VNAME}” · build of 28 December 2026</p><p>A live 3D wind tunnel for buildings, grown from Wind Pusher v1.5.</p><p>It is for understanding and comparing. Its results are not design wind loads, and must be checked independently before anyone relies on them.</p><h4>Changelog</h4>${LOG.map(([v,n,l])=>`<h5>v${v} – ${n}</h5><ul>${l.map(t=>`<li>${t.replace(/^([^:]{3,22}):/,'<b>$1:</b>')}</li>`).join('')}</ul>`).join('')}`,1);
+$('bChk').onclick=()=>{const cal=EC.run({vmap:22.1*1.1/(1+.105*(10/16.2)**.2),alt:105,dir:8,shore:100,town:true,into:2,hdis:0,damp:.08},20,29,27).F/1e3,cbl=EC.run({vmap:22.1*1.1/(1+.105*(10/16.2)**.2),alt:105,dir:7,shore:100,town:true,into:4,hdis:0,damp:.08},29,20,27).F/1e3,ok=b=>b?'<span class="ok">✓</span>':'<span class="bad">✗</span>';
+  show(`<h3>Verification</h3><p>The first two run on this device when you press the button.</p><table><tr><th>Check</th><th>Expected</th><th>Result</th><th></th></tr><tr><td>Slow flow between two plates, against the exact solution</td><td>within 1%</td><td id="k1">–</td><td id="r1"></td></tr><tr><td>Graphics card against processor, small gusty case with a block and a mesh</td><td>within 0.1%</td><td id="k2">–</td><td id="r2"></td></tr><tr><td>Eurocode sums against SCI P394, Sheffield Bioincubator</td><td>577 and 460 kN</td><td>${cbl.toFixed(0)} and ${cal.toFixed(0)} kN</td><td>${ok(Math.abs(cbl/577-1)<.01&&Math.abs(cal/460-1)<.01)}</td></tr></table><p><button id="vgo" type="button">Run the checks</button></p>${CUBE}`,1);
+  $('vgo').onclick=async()=>{const was=playing;setPlay(false);$('vgo').disabled=true;const mk=c=>gpu?new GpuSim(gpu.device,gpu.pipe,c):new CpuSim(c);$('k1').textContent='Running…';await new Promise(r=>setTimeout(r,60));try{const e=await CHECKS.plates(mk);if(!$('k1'))return;$('k1').textContent=(100*e).toFixed(2)+'% off';$('r1').innerHTML=ok(e<.01);if(!gpu)$('k2').textContent='Needs the graphics card';else{$('k2').textContent='Running…';await new Promise(r=>setTimeout(r,60));const p=await CHECKS.pair(mk,c=>new CpuSim(c));if(!$('k2'))return;$('k2').textContent=(100*p).toFixed(4)+'%';$('r2').innerHTML=ok(p<.001)}}catch(e){toast('A check failed to run: '+e.message)}if($('vgo'))$('vgo').disabled=false;setPlay(was)}};
+
+/* ---------- start ---------- */
+$('theme').onclick=()=>{const t=dark()?'light':'dark';document.documentElement.dataset.theme=t;colours()};
+$('z0').innerHTML=TERRAIN.map(([v,n])=>`<option value="${v}">${n}</option>`).join('');$('ro').innerHTML=Object.entries(ROOFS).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');$('ss').innerHTML=Object.entries(SCH.speed).map(([k,s])=>`<option value="${k}">${s[0]}</option>`).join('');$('sp_').innerHTML=Object.entries(SCH.pressure).map(([k,s])=>`<option value="${k}">${s[0]}</option>`).join('');
+const panel=v=>{$('side').hidden=!v;$('edge').hidden=v;setTimeout(sizes)};$('sX').onclick=()=>panel(false);$('eR').onclick=()=>panel(true);
+(async()=>{if(!glInit($('fld'))){$('term').hidden=true;toast('This browser cannot draw 3D pictures (WebGL 2 is needed).');return}
+  try{const s=localStorage.getItem('windpusher3d');if(s)Object.assign(M,readCase({app:'Wind Pusher 3D',model:JSON.parse(s)}))}catch(e){}
+  new ResizeObserver(()=>{sizes();if(G)draw()}).observe(wrap);sizes();const g=await GpuSim.device();if(g.device){try{g.pipe=await GpuSim.pipeline(g.device);gpu=g;devText='Graphics card'+(g.name?' ('+g.name+')':'');g.device.lost.then(i=>{if(i.reason=='destroyed')return;gpu=null;sim=null;devText='Processor (the graphics card stopped)';toast('The graphics card stopped responding. Carrying on with a coarser grid on the processor.');build()})}catch(e){g.why=e.message;console.error(e)}}
+  if(!gpu){devText='Processor, coarse grid';toast('Running on the processor with a coarse grid, because '+g.why+'. For the full version use a recent Chrome, Edge or Safari with a graphics card.')}
+  mNow=gpu?4:1;centre();lutS=ramp('speed',VW.ss);lutP=ramp('pressure',VW.sp_);build();colours();fit();bar();swF();commit();lastDone=performance.now();requestAnimationFrame(loop)})();
+</script>
+</body></html>
